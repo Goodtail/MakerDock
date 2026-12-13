@@ -193,3 +193,28 @@ extension IntegrationTests {
         XCTAssertThrowsError(try MakerWorldBrowserPolicy.chromeLink(URL(string: full + "&action=import")!))
     }
 }
+
+extension IntegrationTests {
+    @MainActor func testVersionFilteringAndLegacyLineage() {
+        let vm = LibraryViewModel(rootOverride: temp)
+        let original = ShelfItem(id: "original", title: "Lid", filename: "lid.3mf", filePath: "Files/lid.3mf", designer: "A")
+        let copy = ShelfItem(id: "copy", title: "Edited", filename: "edited.3mf", filePath: "Files/copy.3mf", sourcePaths: [temp.appendingPathComponent("WorkingCopies/original/edited.3mf").path])
+        let other = ShelfItem(id: "other", title: "Lid", filename: "lid.3mf", filePath: "Files/other.3mf", designer: "B")
+        vm.items = [original,copy,other]
+        vm.selectionID = original.id
+        XCTAssertEqual(vm.projects.rows.count, 2)
+        XCTAssertEqual(vm.projects.versions[original.id]?.count, 2)
+        vm.selectionMode = true
+        XCTAssertEqual(vm.projects.rows.count, 3)
+        vm.selectionMode = false
+        vm.search = "Edited"
+        XCTAssertEqual(vm.projects.rows.map(\.id), [copy.id])
+    }
+
+    func testSuggestedFileName() {
+        let hash = String(repeating: "b", count: 64) + ".3mf"
+        XCTAssertEqual(MakerWorldLinkPolicy.preferredName(hash, "Gridfinity.3mf"), "Gridfinity.3mf")
+        XCTAssertEqual(MakerWorldLinkPolicy.preferredName("A.3mf", "B.3mf"), "A.3mf")
+        XCTAssertEqual(MakerWorldLinkPolicy.preferredName(hash, "../x.3mf"), hash)
+    }
+}

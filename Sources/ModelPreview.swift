@@ -16,7 +16,17 @@ struct MeshScene: NSViewRepresentable {
         for (index, mesh) in parts.enumerated() {
             let vertices = mesh.vertices.map { SCNVector3($0.x, $0.z, -$0.y) }
             let element = SCNGeometryElement(indices: mesh.indices, primitiveType: .triangles)
-            let geometry = SCNGeometry(sources: [SCNGeometrySource(vertices: vertices)], elements: [element])
+            var normals = [SIMD3<Float>](repeating: .zero, count: vertices.count)
+            for i in stride(from: 0, to: mesh.indices.count, by: 3) {
+                let a = Int(mesh.indices[i]), b = Int(mesh.indices[i+1]), c = Int(mesh.indices[i+2])
+                let n = simd_cross(mesh.vertices[b] - mesh.vertices[a], mesh.vertices[c] - mesh.vertices[a])
+                normals[a] += n; normals[b] += n; normals[c] += n
+            }
+            let vectors = normals.map { n -> SCNVector3 in
+                let unit = n / max(simd_length(n), 0.000001)
+                return SCNVector3(unit.x, unit.z, -unit.y)
+            }
+            let geometry = SCNGeometry(sources: [SCNGeometrySource(vertices: vertices), SCNGeometrySource(normals: vectors)], elements: [element])
             let material = SCNMaterial()
             material.isDoubleSided = true
             material.lightingModel = .blinn

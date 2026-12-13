@@ -352,11 +352,11 @@ final class MakerWorldBrowser: NSObject, ObservableObject, WKNavigationDelegate,
             _ = openTab?(action.request, nil, action.modifierFlags.contains(.shift))
             return
         }
-        if Self.isMakerLab(webView.url), trusted(action.sourceFrame) {
+        if Self.isMakerLab(webView.url), trusted(action.sourceFrame), action.targetFrame?.isMainFrame != false || action.shouldPerformDownload {
             if scheme == "blob", url.absoluteString.hasPrefix("blob:https://makerworld.com/") || url.absoluteString.hasPrefix("blob:https://www.makerworld.com/") {
                 decisionHandler(.download); return
             }
-            if scheme == "https", ["3mf", "stl", "zip"].contains(url.pathExtension.lowercased()) || action.shouldPerformDownload {
+            if scheme == "https", ["3mf", "stl", "zip"].contains(url.pathExtension.lowercased()) || action.shouldPerformDownload || url.pathComponents.contains("download") {
                 decisionHandler(.download); return
             }
         }
@@ -464,7 +464,8 @@ final class MakerWorldBrowser: NSObject, ObservableObject, WKNavigationDelegate,
     func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
         let name = URL(fileURLWithPath: suggestedFilename).lastPathComponent
         let key = ObjectIdentifier(download)
-        if let name = Self.modelDownloadName(name, mime: response.mimeType, makerLab: Self.isMakerLab(download.webView?.url ?? currentURL)) {
+        let lab = Self.isMakerLab(download.webView?.url) || Self.isMakerLab(currentURL)
+        if let name = Self.modelDownloadName(name, mime: response.mimeType, makerLab: lab) {
             guard response.expectedContentLength <= MakerWorldLinkPolicy.maximumBytes else {
                 transferError = MakerWorldLinkError.tooLarge.localizedDescription; completionHandler(nil); return
             }

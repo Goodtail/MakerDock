@@ -545,6 +545,12 @@ extension LibraryRepositoryTests {
         let changes = ["Metadata/project_settings.config": Data(#"{"layer_height":"0.2","wall_loops":"2","sparse_infill_density":"15%","filament_type":["PLA"]}"#.utf8)]
         let sliced = try fixture("sliced.3mf", changes: changes)
         XCTAssertThrowsError(try ProcessValues.read(sliced))
+        let sliceInfo = try fixture("slice.3mf", changes: changes, removed: ["Metadata/plate_1.gcode"])
+        XCTAssertThrowsError(try ProcessValues.read(sliceInfo))
+        var header = changes
+        header["Metadata/slice_info.config"] = Data("<config><header/></config>".utf8)
+        let unsliced = try fixture("unsliced.3mf", changes: header, removed: ["Metadata/plate_1.gcode"])
+        XCTAssertEqual(try ProcessValues.read(unsliced).walls, 2)
         let url = try fixture("project.3mf", changes: changes, removed: ["Metadata/plate_1.gcode","Metadata/slice_info.config"])
         let before = try Data(contentsOf: url)
         var values = try ProcessValues.read(url)

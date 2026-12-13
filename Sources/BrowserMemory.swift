@@ -38,9 +38,9 @@ extension MakerWorldWorkspace {
         guard memoryFile == nil else { return }
         let file = model.rootURL.appendingPathComponent("browsing.json")
         let memory = BrowserMemory.read(file)
-        history = memory.history
-        saved = memory.saved
-        for page in memory.tabs.prefix(80) {
+        history = memory.history.filter { BrowsingPage.safe($0.url) == $0.url }
+        saved = memory.saved.filter { BrowsingPage.safe($0.url) == $0.url }
+        for page in memory.tabs {
             guard let url = BrowsingPage.safe(page.url) else { continue }
             let section: ShelfFilter = page.collection ? .makerWorldCollections : .makerWorld
             let tab = add(in: section, request: nil, foreground: false)
@@ -72,7 +72,10 @@ extension MakerWorldWorkspace {
             return BrowsingPage(url: url, title: String(tab.browser.title.prefix(180)),
                                 collection: tab.section == .makerWorldCollections, active: selections[tab.section] == tab.id)
         }
-        do { try JSONEncoder().encode(BrowserMemory(tabs: pages, history: history, saved: saved)).write(to: file, options: .atomic) }
+        do {
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(BrowserMemory(tabs: pages, history: history, saved: saved)).write(to: file, options: .atomic)
+        }
         catch { memoryError = error.localizedDescription }
     }
 

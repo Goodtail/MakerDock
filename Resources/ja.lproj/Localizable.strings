@@ -676,3 +676,7 @@
 "workshop.processHint" = "全体設定をコピーに適用します。Studioで部品設定とノズルを確認してください。";
 
 "workshop.reopen" = "会話を開く";
+
+"project.modelChange" = "モデルデータ変更";
+
+"project.settingsChange" = "設定変更";

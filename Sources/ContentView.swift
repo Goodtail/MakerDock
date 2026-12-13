@@ -93,7 +93,7 @@ struct ContentView: View {
                 Image(AppIdentity.logo).resizable().interpolation(.high).scaledToFit()
                     .frame(width: 40, height: 40).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Design.tiny) {
-                    Text(AppIdentity.name).font(Design.heading)
+                    Text(AppIdentity.displayName).font(Design.heading)
                     Text(L("sidebar.subtitle")).font(Design.caption).foregroundStyle(Design.secondary)
                 }
             }.padding(Design.large)
@@ -137,7 +137,7 @@ struct ContentView: View {
     }
     private func exploreRow(_ filter: ShelfFilter, icon: String) -> some View {
         Button { model.selectFilter(filter) } label: {
-            Label(filter.title, systemImage: icon)
+            Label { Text(filter.title) } icon: { Image(systemName: icon).foregroundStyle(model.filter == filter ? Color.white : Design.accent) }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, Design.tiny).contentShape(Rectangle())
                 .foregroundStyle(model.filter == filter ? Color.white : Design.ink)
@@ -149,7 +149,7 @@ struct ContentView: View {
         // Match the native blue selection; keep the inactive gray selection readable.
         let highlighted = model.filter == filter && sidebarFocused && controlActiveState != .inactive
         return HStack {
-            Label(title ?? filter.title, systemImage: icon)
+            Label { Text(title ?? filter.title) } icon: { Image(systemName: icon).foregroundStyle(highlighted ? Color.white : Design.accent) }
                 .foregroundStyle(highlighted ? Color.white : Design.ink)
             Spacer()
             if let count {
@@ -224,7 +224,7 @@ struct ContentView: View {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: Design.cardMin, maximum: Design.cardMax), spacing: Design.regular)], spacing: Design.regular) {
                             ForEach(groups.rows) { item in
                                 ModelCard(item: item, imageURL: model.imageURL(item), selected: model.selectionMode ? model.selectedIDs.contains(item.id) : model.selectionID == item.id, printed: model.isPrinted(item), estimate: model.displayedEstimate(item), selectionMode: model.selectionMode) { model.selectItem(item) }
-                                    .overlay(alignment: .topTrailing) { groups.badge(item) }
+                                    .overlay(alignment: .topLeading) { groups.badge(item) }
                                     .contextMenu { itemMenu(item) }
                             }
                         }.padding(.horizontal, Design.large).padding(.bottom, Design.large)
@@ -251,7 +251,7 @@ struct ContentView: View {
                 ModelImage(url: model.imageURL(item)).frame(width: Design.hero, height: Design.hero)
                 VStack(alignment: .leading, spacing: Design.tiny) {
                     Text(item.title).font(Design.value).lineLimit(1)
-                    Text(item.profileTitle ?? item.filename).font(Design.caption).foregroundStyle(Design.secondary).lineLimit(1)
+                    Text(item.profileTitle ?? item.readableName).font(Design.caption).foregroundStyle(Design.secondary).lineLimit(1)
                 }
                 Spacer()
                 EstimateLabel(estimate: model.displayedEstimate(item))

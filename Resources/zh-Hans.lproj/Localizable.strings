@@ -676,3 +676,7 @@
 "workshop.processHint" = "将全局设置应用于副本。请在 Studio 中确认部件覆盖值及喷嘴兼容性。";
 
 "workshop.reopen" = "打开对话";
+
+"project.modelChange" = "模型数据已变更";
+
+"project.settingsChange" = "设置已变更";

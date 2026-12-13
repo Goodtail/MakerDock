@@ -12,7 +12,7 @@ public struct ProcessValues: Codable, Equatable, Sendable {
     private static let path = "Metadata/project_settings.config"
     private static func settings(_ url: URL) throws -> [String: Any] {
         let archive = try ThreeMFReader(url: url)
-        guard !archive.entries.keys.contains(where: { $0.hasSuffix(".gcode") || $0 == "metadata/slice_info.config" }),
+        guard try !archive.hasSliceData(),
               let data = try archive.read(path, limit: ArchiveLimits.settingsBytes),
               let values = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw LibraryError.invalidSettings }
         return values

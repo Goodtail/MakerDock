@@ -86,7 +86,7 @@ extension MakerWorldBrowserPolicy {
         guard let link = parts.url else { throw MakerWorldLinkError.invalidLink }
         let parsed = try MakerWorldLinkPolicy.parse(link)
         guard parsed.openStudio, let page = parsed.provenance?.pageURL, isMakerWorld(URL(string: page)),
-              ["makerworld.com", "www.makerworld.com", "public-cdn.bblmw.com", "makerworld.bblmw.com"].contains(parsed.downloadURL.host?.lowercased()) else {
+              ["makerworld.com", "www.makerworld.com", "public-cdn.bblmw.com", "makerworld.bblmw.com", "or-cloud-makerworld-prod.s3.dualstack.us-west-2.amazonaws.com"].contains(parsed.downloadURL.host?.lowercased()) else {
             throw MakerWorldLinkError.untrustedHost
         }
         return link

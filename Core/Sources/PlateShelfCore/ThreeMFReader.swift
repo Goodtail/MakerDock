@@ -166,6 +166,12 @@ struct ThreeMFReader {
                              hasGCode: entries.values.contains { $0.type == .file && $0.path.lowercased().hasSuffix(".gcode") })
     }
 
+    func hasSliceData() throws -> Bool {
+        if entries.keys.contains(where: { $0.hasSuffix(".gcode") || $0.hasSuffix(".bgcode") }) { return true }
+        // Studio also writes a header-only slice_info.config for unsliced projects.
+        return try xml("Metadata/slice_info.config", root: "config")?.plates.isEmpty == false
+    }
+
     private func xml(_ path: String, limit: Int = ArchiveLimits.settingsBytes, root: String) throws -> XMLMetadata? {
         guard let bytes = try read(path, limit: limit) else { return nil }
         return try XMLMetadata.read(bytes, path: path, root: root)
