@@ -8,6 +8,7 @@ import UniformTypeIdentifiers
 typealias ShelfItem = PlateShelfCore.LibraryItem
 
 struct ShelfPreferences: Codable {
+    var chromeEnabled = false
     var projectsPath = ""
     var folders: [String] = []
     var studioPath = "/Applications/BambuStudio.app"
@@ -19,10 +20,11 @@ struct ShelfPreferences: Codable {
     var printerPreset = ""
     var printerProcess = ""
     var printerSetupInitialized = false
-    enum CodingKeys: String, CodingKey { case projectsPath, folders, studioPath, archivePath, automaticScan, folderBookmarks, completedMoveMode, completedFolder, printerPreset, printerProcess, printerSetupInitialized }
+    enum CodingKeys: String, CodingKey { case chromeEnabled, projectsPath, folders, studioPath, archivePath, automaticScan, folderBookmarks, completedMoveMode, completedFolder, printerPreset, printerProcess, printerSetupInitialized }
     init() {}
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        chromeEnabled = try c.decodeIfPresent(Bool.self, forKey: .chromeEnabled) ?? false
         projectsPath = try c.decodeIfPresent(String.self, forKey: .projectsPath) ?? ""
         folders = try c.decodeIfPresent([String].self, forKey: .folders) ?? []
         studioPath = try c.decodeIfPresent(String.self, forKey: .studioPath) ?? "/Applications/BambuStudio.app"
@@ -602,6 +604,14 @@ final class LibraryViewModel: ObservableObject {
         }
     }
     func handle(_ url: URL) async {
+        if url.host == "chrome" {
+            do {
+                guard preferences.chromeEnabled else { throw ShelfError.message(L("chrome.enable")) }
+                let link = try MakerWorldBrowserPolicy.chromeLink(url)
+                _ = try await receiveNativeBrowserDownload(link)
+            } catch { errorMessage = error.localizedDescription }
+            return
+        }
         if OfficialStudioHandoff.accepts(url) { openStudioLink(url); return }
         if url.isFileURL { await importFiles([url]); return }
         guard AppIdentity.makerWorldCaptureEnabled else { errorMessage = L("integration.unavailable"); return }

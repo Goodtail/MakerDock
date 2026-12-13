@@ -33,3 +33,9 @@ The landing page is hosted on Vercel and has no application analytics or adverti
 ## Support and contributions
 
 Only share models, screenshots, logs, and diagnostic files you are comfortable making public. Remove personal paths, signed download URLs, authentication data, and creator files that you cannot redistribute before filing an issue. No automatic diagnostic upload is performed by MakerDock.
+
+## Development changes after 0.1.2
+
+Build 22 stores eligible MakerWorld tab URLs, titles and up to 300 recent pages in the local library. Clear history in the browser history panel. Open tabs remain separate. A collection index contains links and names from the loaded page only when you choose to add them. Remove indexed links individually. The project directory holds editable files and may sync if you select a cloud folder.
+
+The optional unpacked Chrome extension forwards a requested Studio link with its model and profile URLs through the MakerDock scheme. Enable this in settings only if you want external applications to be able to trigger downloads from supported hosts and launch Studio. A custom URL does not authenticate the sender.

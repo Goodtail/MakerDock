@@ -622,3 +622,7 @@
 "mesh.help" = "拖动旋转 · 滚动缩放 · 点击选择部件";
 
 "mesh.failed" = "此文件中没有可显示的网格。";
+
+"chrome.enable" = "允许 Chrome 扩展打开模型";
+
+"chrome.hint" = "开启后，其他应用和网站也可以请求下载支持的模型并打开 Studio。";

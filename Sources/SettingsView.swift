@@ -45,6 +45,11 @@ struct SettingsView: View {
                             .font(Design.caption).foregroundStyle(Design.secondary)
                     }
                     Divider()
+                    section("Chrome") {
+                        Toggle(L("chrome.enable"), isOn: $model.preferences.chromeEnabled)
+                            .onChange(of: model.preferences.chromeEnabled) { _ in model.savePreferences() }
+                        Text(L("chrome.hint")).foregroundStyle(.secondary)
+                    }
                     section(L("project.folder")) {
                         Text(model.preferences.projectsPath).textSelection(.enabled)
                         Text(L("project.hint")).foregroundStyle(.secondary)

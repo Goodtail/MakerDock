@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "MakerDock for MakerWorld",
+  "version": "0.3.0",
+  "minimum_chrome_version": "111",
+  "description": "Save MakerWorld models to MakerDock before opening Bambu Studio.",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://makerworld.com/*",
+        "https://www.makerworld.com/*"
+      ],
+      "js": [
+        "shared.js",
+        "bridge.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    }
+  ]
+}

@@ -622,3 +622,7 @@
 "mesh.help" = "Drag to orbit · Scroll to zoom · Click a part";
 
 "mesh.failed" = "No supported mesh was found in this file.";
+
+"chrome.enable" = "Allow opening via the Chrome extension";
+
+"chrome.hint" = "When enabled, other apps and sites can also request supported MakerWorld downloads and launch Studio.";
