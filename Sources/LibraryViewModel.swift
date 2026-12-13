@@ -209,7 +209,7 @@ final class LibraryViewModel: ObservableObject {
     }
     func categoryName(_ item: ShelfItem) -> String { categories.first { $0.id == item.categoryID }?.name ?? L("미분류") }
     var allTags: [String] { Array(Set(items.flatMap(\.tags))).sorted() }
-    func copyCount(_ item: ShelfItem) -> Int { item.sourcePaths.filter { !$0.hasPrefix(rootURL.path + "/") }.count }
+    func copyCount(_ item: ShelfItem) -> Int { item.sourcePaths.filter { !$0.hasPrefix(rootURL.path + "/") && projectOrigin(URL(fileURLWithPath: $0)) == nil }.count }
     var duplicateCount: Int { items.reduce(0) { $0 + max(0, copyCount($1) - 1) } }
     var printedCount: Int { items.filter(isPrinted).count }
     func isPrinted(_ item: ShelfItem) -> Bool { item.printRuns.contains { $0.status == "completed" } }
@@ -339,6 +339,7 @@ final class LibraryViewModel: ObservableObject {
         let projectPath = preferences.projectsPath
         let scan = await Task.detached(priority: .utility) { () -> ([URL], [String: String]) in
             var urls: [URL] = [], signatures: [String: String] = [:]
+            var visited = Set<String>()
             for path in folders {
                 guard let en = FileManager.default.enumerator(at: URL(fileURLWithPath: path), includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey, .contentModificationDateKey], options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { continue }
                 while let url = en.nextObject() as? URL {
@@ -347,6 +348,7 @@ final class LibraryViewModel: ObservableObject {
                         continue
                     }
                     guard url.pathExtension.lowercased() == "3mf", let v = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey, .contentModificationDateKey]), v.isRegularFile == true, v.isSymbolicLink != true else { continue }
+                    guard visited.insert(url.path).inserted else { continue }
                     let sig = "\(v.fileSize ?? 0):\(v.contentModificationDate?.timeIntervalSince1970 ?? 0)"
                     signatures[url.path] = sig
                     if previous[url.path] != sig { urls.append(url) }
@@ -510,7 +512,10 @@ final class LibraryViewModel: ObservableObject {
             }
         } catch { errorMessage = error.localizedDescription }
     }
-    func reveal(_ item: ShelfItem) { NSWorkspace.shared.activateFileViewerSelecting([fileURL(item)]) }
+    func reveal(_ item: ShelfItem) {
+        do { NSWorkspace.shared.activateFileViewerSelecting([try item.isTrashed ? fileURL(item) : workingCopy(for: item)]) }
+        catch { errorMessage = error.localizedDescription }
+    }
     func openSource(_ item: ShelfItem) {
         if let source = item.makerWorldSource, let url = URL(string: source.pageURL) { showMakerWorld(url); return }
         // Internal model IDs are not public page IDs. Search avoids fabricating a page URL.

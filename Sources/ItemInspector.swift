@@ -141,7 +141,7 @@ struct ItemInspector: View {
                 Divider()
                 VStack(alignment: .leading, spacing: Design.small) {
                     Button(L("finder.reveal")) { model.reveal(item) }.buttonStyle(.link)
-                    Text(item.filename).font(Design.caption).foregroundStyle(Design.secondary).textSelection(.enabled)
+                    Text(item.readableName).font(Design.caption).foregroundStyle(Design.secondary).textSelection(.enabled)
                     if model.copyCount(item) > 1 { Text(String(format: L("source.copies"), model.copyCount(item))).font(Design.caption).foregroundStyle(Design.secondary) }
                 }
             }.padding(Design.regular)

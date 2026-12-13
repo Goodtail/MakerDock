@@ -21,7 +21,7 @@ extension ShelfItem {
     var projectFolder: String {
         if let project = projectOrigin { return project }
         let author = designer?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let identity = author.isEmpty ? (modelID ?? makerWorldSource?.pageURL ?? id) : author.lowercased()
+        let identity = author.isEmpty ? (modelID ?? id) : author.lowercased()
         let name = Self.cleanStem(title)
         let digest = SHA256.hash(data: Data((title.lowercased() + "\n" + identity).utf8))
         return name + " ◆ " + digest.prefix(5).map { String(format: "%02x", $0) }.joined()
@@ -44,9 +44,20 @@ extension LibraryViewModel {
         let files = visibleItems
         guard groupVersions, !selectionMode, filter != .trash else { return ProjectRows(rows: files, versions: [:]) }
         var seen = Set<String>(), rows = [ShelfItem](), versions = [String: [ShelfItem]]()
-        let groups = Dictionary(grouping: files, by: \.projectFolder)
+        let legacy = rootURL.appendingPathComponent("WorkingCopies").path + "/"
+        let roots = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0.projectFolder) })
+        let keys = Dictionary(uniqueKeysWithValues: files.map { item -> (String, String) in
+            if item.projectOrigin == nil {
+                for path in item.sourcePaths where path.hasPrefix(legacy) {
+                    if let id = path.dropFirst(legacy.count).split(separator: "/").first,
+                       let parent = roots[String(id)], id != item.id { return (item.id, parent) }
+                }
+            }
+            return (item.id, roots[item.id] ?? item.projectFolder)
+        })
+        let groups = Dictionary(grouping: files) { keys[$0.id] ?? $0.id }
         for item in files {
-            let key = item.projectFolder
+            let key = keys[item.id] ?? item.id
             guard seen.insert(key).inserted, let group = groups[key] else { continue }
             let shown = group.first { $0.id == selectionID } ?? item
             rows.append(shown)
@@ -63,7 +74,7 @@ extension LibraryViewModel {
         panel.prompt = L("project.choose")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         let root = url.resolvingSymlinksInPath()
-        guard root.path != rootURL.path, !rootURL.path.hasPrefix(root.path + "/") else {
+        guard root.path != rootURL.path, !root.path.hasPrefix(rootURL.path + "/"), !rootURL.path.hasPrefix(root.path + "/") else {
             errorMessage = L("project.hint")
             return
         }
@@ -73,6 +84,10 @@ extension LibraryViewModel {
 
     func projectOrigin(_ url: URL) -> String? {
         let path = preferences.projectsPath
+        let legacy = rootURL.appendingPathComponent("WorkingCopies").path + "/"
+        if url.path.hasPrefix(legacy), let key = url.path.dropFirst(legacy.count).split(separator: "/").first {
+            return items.first { $0.id == key }?.projectFolder
+        }
         guard !path.isEmpty, url.path.hasPrefix(path + "/"),
               let folder = url.path.dropFirst(path.count + 1).split(separator: "/").first,
               folder.contains(" ◆ ") else { return nil }
@@ -113,6 +128,7 @@ extension LibraryViewModel {
 struct VersionList: View {
     @ObservedObject var model: LibraryViewModel
     let item: ShelfItem
+    @State private var preview: ShelfItem?
     var body: some View {
         let versions = model.projects.versions[item.id] ?? [item]
         VStack(alignment: .leading, spacing: 6) {
@@ -123,21 +139,50 @@ struct VersionList: View {
                 .buttonStyle(.link).help(L("project.reveal"))
             if versions.count > 1 {
                 DisclosureGroup(L("project.versions") + " (\(versions.count))") {
-                    ForEach(versions) { version in
+                    ForEach(Array(versions.enumerated()), id: \.element.id) { index, version in
+                        HStack(spacing: 3) {
                         Button { model.selectionID = version.id } label: {
                             HStack {
                                 Image(systemName: version.id == item.id ? "checkmark.circle.fill" : "circle")
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(version.importedAt.formatted(date: .abbreviated, time: .standard)).bold()
+                                    VersionChanges(url: model.fileURL(version), older: versions.indices.contains(index + 1) ? model.fileURL(versions[index + 1]) : nil)
                                     Text(version.readableName).lineLimit(1).truncationMode(.middle)
                                     Text(([version.materials.joined(separator: ", "), version.printerModel, version.profileTitle, version.note].compactMap { $0 }.filter { !$0.isEmpty } + ["\(version.plates.count)P"]).joined(separator: " · ")).foregroundStyle(.secondary)
                                 }
                                 Spacer()
                             }.padding(6).background(version.id == item.id ? Design.selection : .clear, in: RoundedRectangle(cornerRadius: 8))
                         }.buttonStyle(.plain)
+                        Button { preview = version } label: { Image(systemName: "cube") }.buttonStyle(.borderless).help(L("mesh.preview"))
+                        }
                     }
                 }
             }
         }.font(.callout)
+            .sheet(item: $preview) { ModelPreview(item: $0, model: model) }
+    }
+}
+
+private struct VersionChanges: View {
+    let url: URL
+    let older: URL?
+    @State private var details = ""
+    var body: some View {
+        Text(details).font(.caption).foregroundStyle(Design.accent).fixedSize(horizontal: false, vertical: true)
+            .task(id: url) {
+                let (info, prior) = await Task.detached(priority: .utility) { [url, older] in
+                    (try? VersionSummary(at: url), older.flatMap { try? VersionSummary(at: $0) })
+                }.value
+                guard let info, !Task.isCancelled else { return }
+                var fields = [ByteCountFormatter.string(fromByteCount: Int64(info.bytes), countStyle: .file)]
+                if let prior {
+                    if prior.model != info.model { fields.append(L("project.modelChange")) }
+                    if prior.settings != info.settings { fields.append(L("project.settingsChange")) }
+                }
+                if let process = info.process {
+                    fields += [String(format: "%.2f mm", process.layer), L("workshop.walls") + " \(process.walls)", "\(process.infill)%"]
+                }
+                details = fields.joined(separator: " · ")
+            }
     }
 }

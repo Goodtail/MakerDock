@@ -1,7 +1,7 @@
 /* Shared pure policy. Native MakerDock independently validates every field again. */
 (function (root) {
   "use strict";
-  const exactHosts = new Set(["makerworld.com", "www.makerworld.com", "public-cdn.bblmw.com", "makerworld.bblmw.com"]);
+  const exactHosts = new Set(["makerworld.com", "www.makerworld.com", "public-cdn.bblmw.com", "makerworld.bblmw.com", "or-cloud-makerworld-prod.s3.dualstack.us-west-2.amazonaws.com"]);
   function remoteURL(raw) {
     if (typeof raw !== "string" || raw.length > 20000 || /%(?![0-9a-f]{2})/i.test(raw)) return null;
     try {

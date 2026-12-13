@@ -676,3 +676,7 @@
 "workshop.processHint" = "전역 설정을 사본에 적용합니다. 출력 전에 Studio에서 부품별 덮어쓰기와 노즐 호환성을 확인하세요.";
 
 "workshop.reopen" = "대화 열기";
+
+"project.modelChange" = "모델 데이터 변경";
+
+"project.settingsChange" = "설정 변경";

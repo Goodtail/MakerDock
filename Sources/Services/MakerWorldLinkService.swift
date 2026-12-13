@@ -311,6 +311,13 @@ enum MakerWorldLinkPolicy {
         return (hash.finalize().map { String(format: "%02x", $0) }.joined(), count)
     }
 
+    static func preferredName(_ requested: String, _ suggested: String?) -> String {
+        let stem = (requested as NSString).deletingPathExtension
+        guard stem.range(of: #"^(?:[a-fA-F0-9-]{20,}|[0-9]{8,}|MakerWorld 모델|download)$"#, options: .regularExpression) != nil,
+              let suggested, let valid = try? validateName(suggested) else { return requested }
+        return valid
+    }
+
     static func validateName(_ name: String) throws -> String {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, trimmed.utf8.count <= 240,
@@ -358,6 +365,7 @@ struct MakerWorldHTTPResult: Sendable {
     let finalURL: URL
     let etag: String?
     let byteCount: Int64
+    var suggestedName: String? = nil
 }
 
 protocol MakerWorldHTTPTransport: Sendable {
@@ -444,9 +452,9 @@ actor MakerWorldLinkService {
                   let stillValid = readVerifiedRecord(recordURL, identityHash: source.identityHash),
                   stillValid.contentHash == prior.contentHash {
                 let refreshed = CacheRecord(schema: 1, identityHash: source.identityHash, contentHash: prior.contentHash,
-                                        byteCount: prior.byteCount, displayName: source.displayName, etag: expectedETag, checkedAt: Date())
+                                        byteCount: prior.byteCount, displayName: MakerWorldLinkPolicy.preferredName(source.displayName, prior.displayName), etag: expectedETag, checkedAt: Date())
                 try writeRecord(refreshed, to: recordURL)
-                return ResolvedModel(fileURL: blobURL(prior.contentHash), displayName: source.displayName, reused: true)
+                return ResolvedModel(fileURL: blobURL(prior.contentHash), displayName: MakerWorldLinkPolicy.preferredName(source.displayName, prior.displayName), reused: true)
             }
             // A broken/missing validator or a locally changed cache must never open stale bytes.
             // Retry once without a condition; a second 304 is an invalid server response.
@@ -469,11 +477,12 @@ actor MakerWorldLinkService {
         } else {
             try FileManager.default.moveItem(at: temporary, to: target)
         }
+        let name = MakerWorldLinkPolicy.preferredName(source.displayName, response.suggestedName)
         let record = CacheRecord(schema: 1, identityHash: source.identityHash, contentHash: content.hash,
-                                 byteCount: content.size, displayName: source.displayName,
+                                 byteCount: content.size, displayName: name,
                                  etag: MakerWorldLinkPolicy.strongETag(response.etag), checkedAt: Date())
         try writeRecord(record, to: recordURL)
-        return ResolvedModel(fileURL: target, displayName: source.displayName, reused: false)
+        return ResolvedModel(fileURL: target, displayName: name, reused: false)
     }
 
     private func prepareDirectories() throws {
@@ -655,7 +664,8 @@ private final class MakerWorldStreamingTransfer: NSObject, URLSessionDataDelegat
             }
             guard let response, let url = response.url else { throw MakerWorldLinkError.invalidResponse }
             continuation?.resume(returning: MakerWorldHTTPResult(statusCode: response.statusCode, finalURL: url,
-                etag: response.value(forHTTPHeaderField: "ETag"), byteCount: received))
+                etag: response.value(forHTTPHeaderField: "ETag"), byteCount: received,
+                suggestedName: response.value(forHTTPHeaderField: "Content-Disposition") == nil ? nil : response.suggestedFilename))
         } catch {
             continuation?.resume(throwing: error)
         }

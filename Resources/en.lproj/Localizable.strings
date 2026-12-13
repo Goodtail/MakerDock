@@ -676,3 +676,7 @@
 "workshop.processHint" = "Global settings apply to a copy. Verify part overrides and nozzle compatibility in Studio.";
 
 "workshop.reopen" = "Open conversation";
+
+"project.modelChange" = "Model data changed";
+
+"project.settingsChange" = "Settings changed";

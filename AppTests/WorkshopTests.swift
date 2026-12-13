@@ -39,3 +39,21 @@ final class WorkshopTests: XCTestCase {
         XCTAssertThrowsError(try WorkshopReply.parse(#"{"message":"bad","shape":{"kind":"script"}}"#))
     }
 }
+
+extension WorkshopTests {
+    func testStudioProjectVersionComparison() throws {
+        let original = URL(fileURLWithPath: "/Applications/BambuStudio.app/Contents/Resources/calib/pressure_advance/pa_pattern.3mf")
+        guard FileManager.default.fileExists(atPath: original.path) else { throw XCTSkip("No local Studio sample") }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".3mf")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let old = try VersionSummary(at: original)
+        var next = try XCTUnwrap(old.process)
+        next.infill = 23
+        try next.copy(original, to: file)
+        let new = try VersionSummary(at: file)
+        XCTAssertEqual(old.model, new.model)
+        XCTAssertNotEqual(old.settings, new.settings)
+        XCTAssertEqual(new.process?.infill, 23)
+        XCTAssertFalse(try PrintMesh.read(file).isEmpty)
+    }
+}
