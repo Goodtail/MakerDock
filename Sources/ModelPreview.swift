@@ -19,59 +19,126 @@ struct ModelStage: View {
     }
 }
 
+/// Positions stay welded in the printable mesh. Only the display buffer splits
+/// corners so that the floor, rim and side wall each have their own normal.
+enum MeshDisplay {
+    struct Corner {
+        var position: SIMD3<Float>
+        var normal: SIMD3<Float>
+    }
+
+    static func corners(_ mesh: PrintMesh) -> [Corner] {
+        var result: [Corner] = []
+        result.reserveCapacity(mesh.indices.count)
+        func point(_ index: Int) -> SIMD3<Float> {
+            let p = mesh.vertices[Int(mesh.indices[index])]
+            return [p.x, p.z, -p.y]
+        }
+        for i in stride(from: 0, to: mesh.indices.count, by: 3) {
+            let a = point(i), b = point(i+1), c = point(i+2)
+            let cross = simd_cross(b-a, c-a)
+            guard simd_length_squared(cross) > 0 else { continue }
+            let normal = simd_normalize(cross)
+            result.append(Corner(position: a, normal: normal))
+            result.append(Corner(position: b, normal: normal))
+            result.append(Corner(position: c, normal: normal))
+        }
+        return result
+    }
+
+    static func geometry(_ mesh: PrintMesh) -> SCNGeometry {
+        let points = corners(mesh)
+        let data = points.withUnsafeBytes { Data($0) }
+        func source(_ semantic: SCNGeometrySource.Semantic, offset: Int) -> SCNGeometrySource {
+            SCNGeometrySource(data: data, semantic: semantic, vectorCount: points.count,
+                              usesFloatComponents: true, componentsPerVector: 3, bytesPerComponent: 4,
+                              dataOffset: offset, dataStride: MemoryLayout<Corner>.stride)
+        }
+        let element = SCNGeometryElement(data: nil, primitiveType: .triangles, primitiveCount: points.count / 3, bytesPerIndex: 0)
+        let geometry = SCNGeometry(sources: [source(.vertex, offset: 0),
+                                             source(.normal, offset: MemoryLayout<SIMD3<Float>>.stride)], elements: [element])
+        let material = SCNMaterial()
+        material.isDoubleSided = true
+        material.lightingModel = .lambert
+        material.isLitPerPixel = true
+        geometry.materials = [material]
+        return geometry
+    }
+
+    static func scene(_ parts: [PrintMesh], selected: Int?) -> (SCNScene, SCNNode, SCNVector3) {
+        let scene = SCNScene()
+        for (index, mesh) in parts.enumerated() {
+            let node = SCNNode(geometry: geometry(mesh))
+            node.name = String(index)
+            scene.rootNode.addChildNode(node)
+        }
+        color(scene, selected: selected)
+        let sphere = scene.rootNode.boundingSphere
+        let radius = max(Float(sphere.radius), 0.1)
+        let center = SIMD3<Float>(Float(sphere.center.x), Float(sphere.center.y), Float(sphere.center.z))
+        let camera = SCNNode()
+        let lens = SCNCamera()
+        lens.automaticallyAdjustsZRange = true
+        lens.fieldOfView = 42
+        lens.screenSpaceAmbientOcclusionIntensity = 0.65
+        lens.screenSpaceAmbientOcclusionRadius = CGFloat(radius * 0.15)
+        lens.screenSpaceAmbientOcclusionBias = CGFloat(radius * 0.016)
+        camera.camera = lens
+        camera.simdPosition = center + simd_normalize(SIMD3<Float>(0.78, 1.54, 1.45)) * radius * 3.05
+        camera.simdLook(at: center)
+        scene.rootNode.addChildNode(camera)
+        func light(_ kind: SCNLight.LightType, _ power: CGFloat, _ position: SIMD3<Float>) {
+            let node = SCNNode()
+            let source = SCNLight()
+            source.type = kind
+            source.intensity = power
+            node.light = source
+            node.simdPosition = center + position * radius
+            node.simdLook(at: center)
+            scene.rootNode.addChildNode(node)
+        }
+        light(.ambient, 240, [0, 1, 1])
+        light(.directional, 830, [-1.25, 1.8, 0.65])
+        light(.directional, 260, [1.5, 0.85, -1.1])
+        return (scene, camera, sphere.center)
+    }
+
+    static func color(_ scene: SCNScene, selected: Int?) {
+        for node in scene.rootNode.childNodes {
+            guard let name = node.name, let index = Int(name) else { continue }
+            let color = selected == index ? NSColor(srgbRed: 0.22, green: 0.54, blue: 0.96, alpha: 1) :
+                NSColor(calibratedHue: CGFloat((index * 37 + 59) % 100) / 100, saturation: 0.40, brightness: 0.86, alpha: 1)
+            node.geometry?.firstMaterial?.diffuse.contents = color
+        }
+    }
+}
+
+private final class FittedSceneView: SCNView {
+    override func layout() {
+        super.layout()
+        guard bounds.width > 0, bounds.height > 0, let camera = pointOfView?.camera else { return }
+        camera.projectionDirection = bounds.width < bounds.height ? .horizontal : .vertical
+    }
+}
+
 struct MeshScene: NSViewRepresentable {
     let parts: [PrintMesh]
     @Binding var selected: Int?
     func makeNSView(context: Context) -> SCNView {
-        let view = SCNView()
+        let view = FittedSceneView()
         view.allowsCameraControl = true
-        view.autoenablesDefaultLighting = true
+        view.autoenablesDefaultLighting = false
         view.backgroundColor = .clear
         view.antialiasingMode = .multisampling4X
         view.addGestureRecognizer(NSClickGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.selectPart(_:))))
-        let scene = SCNScene()
-        for (index, mesh) in parts.enumerated() {
-            let vertices = mesh.vertices.map { SCNVector3($0.x, $0.z, -$0.y) }
-            let element = SCNGeometryElement(indices: mesh.indices, primitiveType: .triangles)
-            var normals = [SIMD3<Float>](repeating: .zero, count: vertices.count)
-            for i in stride(from: 0, to: mesh.indices.count, by: 3) {
-                let a = Int(mesh.indices[i]), b = Int(mesh.indices[i+1]), c = Int(mesh.indices[i+2])
-                let n = simd_cross(mesh.vertices[b] - mesh.vertices[a], mesh.vertices[c] - mesh.vertices[a])
-                normals[a] += n; normals[b] += n; normals[c] += n
-            }
-            let vectors = normals.map { n -> SCNVector3 in
-                let unit = n / max(simd_length(n), 0.000001)
-                return SCNVector3(unit.x, unit.z, -unit.y)
-            }
-            let geometry = SCNGeometry(sources: [SCNGeometrySource(vertices: vertices), SCNGeometrySource(normals: vectors)], elements: [element])
-            let material = SCNMaterial()
-            material.isDoubleSided = true
-            material.lightingModel = .blinn
-            material.isLitPerPixel = true
-            geometry.materials = [material]
-            let node = SCNNode(geometry: geometry)
-            node.name = String(index)
-            scene.rootNode.addChildNode(node)
-        }
-        let sphere = scene.rootNode.boundingSphere
-        let center = SIMD3<Float>(Float(sphere.center.x), Float(sphere.center.y), Float(sphere.center.z))
-        let camera = SCNNode()
-        camera.camera = SCNCamera()
-        camera.camera?.automaticallyAdjustsZRange = true
-        camera.simdPosition = center + SIMD3<Float>(1.4,1.3,1.8) * max(Float(sphere.radius), 0.1)
-        camera.simdLook(at: center)
-        scene.rootNode.addChildNode(camera)
+        let (scene, camera, center) = MeshDisplay.scene(parts, selected: selected)
         view.scene = scene
         view.pointOfView = camera
-        view.defaultCameraController.target = sphere.center
+        view.defaultCameraController.target = center
         return view
     }
     func updateNSView(_ view: SCNView, context: Context) {
-        for node in view.scene?.rootNode.childNodes ?? [] {
-            guard let name = node.name, let index = Int(name) else { continue }
-            node.geometry?.firstMaterial?.diffuse.contents = selected == index ? NSColor.systemBlue :
-                NSColor(calibratedHue: CGFloat((index * 37 + 58) % 100) / 100, saturation: 0.56, brightness: 0.9, alpha: 1)
-        }
+        if let scene = view.scene { MeshDisplay.color(scene, selected: selected) }
     }
     func makeCoordinator() -> Coordinator { Coordinator($selected) }
     final class Coordinator: NSObject {
