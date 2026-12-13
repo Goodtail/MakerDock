@@ -550,12 +550,17 @@ struct Workshop: View {
             issue = nil
             let copy = image
             let part = selectionText
-            let printer = model.preferences.printerPreset
-            let materials = project.source?.materials.joined(separator: ",") ?? ""
-            var context = "Model \(title.prefix(180)), printer \(printer.prefix(120)), materials \(materials.prefix(128)), parts \(preview.count), selected \(part ?? "none"), draft \(editing ? draft.kind.rawValue + " " + meshDimensions(draft.dimensions) : "original")"
-            if !editing, let settings {
-                context += ", layer mm " + String(settings.layer) + ", walls " + String(settings.walls) + ", infill percent " + String(settings.infill)
+            var active = editing ? draft : nil
+            if draft.kind == .tray {
+                active?.lid = draft.style
+                active?.clearance = draft.gap
             }
+            let context = WorkshopPrompt.Context(
+                title: String(title.prefix(180)), printerPreset: String(model.preferences.printerPreset.prefix(120)),
+                processPreset: String(model.preferences.printerProcess.prefix(120)),
+                materials: (project.source?.materials ?? []).prefix(12).map { String($0.prefix(64)) },
+                parts: preview.count, selected: part, activeDraft: active, process: editing ? nil : settings,
+                imported: project.source != nil && (!editing || draft.kind == .resize))
             let question = String(message.prefix(5000))
             let reply = try await client.ask(question, context: context, turns: turns, image: copy, search: search, choice: choice)
             let turn = WorkshopTurn(question: question, reply: reply, image: copy?.lastPathComponent, selection: part)

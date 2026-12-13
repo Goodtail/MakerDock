@@ -81,14 +81,36 @@ struct WorkshopReply: Codable {
         let url: String
         var page: URL? { try? MakerWorldLinkPolicy.canonicalPage(url, includeProfile: false) }
     }
+    struct LidEdit: Codable {
+        let style: ShapeDraft.Lid
+        let clearance: Float?
+    }
     var message: String
+    var lidEdit: LidEdit?
     var shape: ShapeDraft?
     var settings: ProcessValues?
     var candidates: [Candidate]?
-    static func parse(_ text: String) throws -> Self {
+    static func parse(_ text: String, context: WorkshopPrompt.Context? = nil) throws -> Self {
         guard let a = text.firstIndex(of: "{"), let b = text.lastIndex(of: "}"), a < b, text.utf8.count < 64_000 else { throw ShelfError.message(L("workshop.retry")) }
         var reply = try JSONDecoder().decode(Self.self, from: Data(text[a...b].utf8))
         reply.candidates = Array((reply.candidates ?? []).filter { $0.page != nil }.prefix(5))
+        if let edit = reply.lidEdit {
+            guard reply.shape == nil, reply.settings == nil,
+                  var current = context?.activeDraft, current.kind == .tray else { throw ShelfError.message(L("workshop.invalid")) }
+            current.lid = edit.style
+            if let gap = edit.clearance { current.clearance = gap }
+            reply.shape = current
+            reply.lidEdit = nil
+        }
+        if let context {
+            if let shape = reply.shape, shape.kind == .resize, !context.imported || context.selected == nil {
+                throw ShelfError.message(L("workshop.select"))
+            }
+            if reply.settings != nil && context.process == nil { throw ShelfError.message(L("workshop.invalid")) }
+        }
+        if reply.shape?.style != nil, reply.shape?.style != .open, reply.shape?.valid == false {
+            throw ShelfError.message(L("case.invalid"))
+        }
         if reply.shape != nil && reply.settings != nil { throw ShelfError.message(L("workshop.invalid")) }
         if reply.shape?.valid == false || reply.settings?.valid == false { throw ShelfError.message(L("workshop.invalid")) }
         return reply
