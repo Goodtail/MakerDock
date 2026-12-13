@@ -25,6 +25,7 @@ struct ItemInspector: View {
                     if let profile = item.profileTitle, !profile.isEmpty { Text(profile).font(Design.caption).foregroundStyle(Design.secondary) }
                 }
                 VStack(alignment: .leading, spacing: Design.small) {
+                    VersionList(model: model, item: item)
                     Button { model.openInStudio(item) } label: { Label(L("studio.open"), systemImage: "arrow.up.forward.app").frame(maxWidth: .infinity).padding(.vertical, Design.tiny) }
                     .buttonStyle(.borderedProminent).tint(Design.action).foregroundStyle(Color.white)
                     Button { model.openInFusion(item) } label: {

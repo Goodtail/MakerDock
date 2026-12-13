@@ -62,6 +62,7 @@ public struct LibraryCategory: Codable, Sendable, Identifiable, Hashable {
 public struct LibraryItem: Codable, Sendable, Identifiable, Hashable {
     public var id: String
     public var title: String
+    public var projectOrigin: String?
     public var filename: String
     /// Paths to managed archives and previews are relative to LibraryRepository.rootURL.
     public var filePath: String

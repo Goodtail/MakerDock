@@ -141,3 +141,23 @@ final class IntegrationTests: XCTestCase {
         XCTAssertTrue(preserved.favorite); XCTAssertEqual(preserved.tags, ["keep"]); XCTAssertEqual(preserved.note, "unchanged")
     }
 }
+
+extension IntegrationTests {
+    @MainActor func testProjectRevisionsAndOriginalNames() async throws {
+        let vm = LibraryViewModel(rootOverride: temp.appendingPathComponent("Library"))
+        vm.preferences.projectsPath = temp.appendingPathComponent("Custom").path
+        await vm.importFiles([try fixture()])
+        var item = try XCTUnwrap(vm.items.first)
+        item.filename = item.id + ".3mf"
+        item.title = "Storage / Box"
+        let url = try vm.workingCopy(for: item)
+        XCTAssertEqual(url.lastPathComponent, "Storage - Box.3mf")
+        XCTAssertEqual(vm.projectOrigin(url), item.projectFolder)
+        try Data("edited".utf8).write(to: url)
+        let new = try vm.workingCopy(for: item, fresh: true)
+        XCTAssertNotEqual(url, new)
+        XCTAssertEqual(try vm.workingCopy(for: item), new)
+        XCTAssertEqual(try Data(contentsOf: url), Data("edited".utf8))
+        XCTAssertEqual(try Data(contentsOf: new), try Data(contentsOf: vm.fileURL(item)))
+    }
+}

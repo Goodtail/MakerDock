@@ -8,6 +8,7 @@ import UniformTypeIdentifiers
 typealias ShelfItem = PlateShelfCore.LibraryItem
 
 struct ShelfPreferences: Codable {
+    var projectsPath = ""
     var folders: [String] = []
     var studioPath = "/Applications/BambuStudio.app"
     var archivePath = ""
@@ -18,10 +19,11 @@ struct ShelfPreferences: Codable {
     var printerPreset = ""
     var printerProcess = ""
     var printerSetupInitialized = false
-    enum CodingKeys: String, CodingKey { case folders, studioPath, archivePath, automaticScan, folderBookmarks, completedMoveMode, completedFolder, printerPreset, printerProcess, printerSetupInitialized }
+    enum CodingKeys: String, CodingKey { case projectsPath, folders, studioPath, archivePath, automaticScan, folderBookmarks, completedMoveMode, completedFolder, printerPreset, printerProcess, printerSetupInitialized }
     init() {}
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        projectsPath = try c.decodeIfPresent(String.self, forKey: .projectsPath) ?? ""
         folders = try c.decodeIfPresent([String].self, forKey: .folders) ?? []
         studioPath = try c.decodeIfPresent(String.self, forKey: .studioPath) ?? "/Applications/BambuStudio.app"
         archivePath = try c.decodeIfPresent(String.self, forKey: .archivePath) ?? ""
@@ -109,6 +111,7 @@ final class LibraryViewModel: ObservableObject {
     private var grantedURLs: [URL] = []
     @Published var errorMessage: String?
     @Published var statusMessage = ""
+    @Published var groupVersions = true
     @Published var preferences = ShelfPreferences()
     @Published var showSettings = false
     @Published var listMode = false
@@ -179,6 +182,10 @@ final class LibraryViewModel: ObservableObject {
                 let studioIdentifier = "com.ninepiece.app.mac.plateshelfstudio" + (isDevelopment ? ".dev" : "")
                 let candidates = [Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent(studioName), URL(fileURLWithPath: "/Applications/" + studioName)]
                 if let fork = candidates.first(where: { Bundle(url: $0)?.bundleIdentifier == studioIdentifier }) { preferences.studioPath = fork.path }
+            }
+            if usesDefaultRoot, preferences.projectsPath.isEmpty {
+                let name = Bundle.main.bundleIdentifier?.hasSuffix(".dev") == true ? "MakerDock-dev" : "MakerDock"
+                preferences.projectsPath = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0].appendingPathComponent(name).path
             }
             if preferences.archivePath.isEmpty { preferences.archivePath = rootURL.appendingPathComponent("StudioInbox").path }
             if let data = try? Data(contentsOf: rootURL.appendingPathComponent("estimates.json")), data.count <= 32 * 1_024 * 1_024 {
@@ -308,7 +315,7 @@ final class LibraryViewModel: ObservableObject {
         for url in urls {
             statusMessage = String(format: L("import.progress"), url.lastPathComponent)
             do {
-                let result = try await repository.importFile(at: url, restoreTrashed: !isScanning)
+                let result = try await repository.importFile(at: url, restoreTrashed: !isScanning, projectOrigin: projectOrigin(url))
                 if result.item.isTrashed { continue }
                 if result.isDuplicate { reused += 1 } else { added += 1 }
                 if urls.count == 1 && !quiet && !isScanning { selectionID = result.item.id }
@@ -325,12 +332,17 @@ final class LibraryViewModel: ObservableObject {
         isScanning = true
         defer { isScanning = false; releaseWork() }
         if !quiet { statusMessage = L("folder.scanning") }
-        let folders = preferences.folders + [rootURL.appendingPathComponent("WorkingCopies").path], previous = fileSignatures
+        let folders = Set(preferences.folders + [rootURL.appendingPathComponent("WorkingCopies").path] + (preferences.projectsPath.isEmpty ? [] : [preferences.projectsPath])), previous = fileSignatures
+        let projectPath = preferences.projectsPath
         let scan = await Task.detached(priority: .utility) { () -> ([URL], [String: String]) in
             var urls: [URL] = [], signatures: [String: String] = [:]
             for path in folders {
                 guard let en = FileManager.default.enumerator(at: URL(fileURLWithPath: path), includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey, .contentModificationDateKey], options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { continue }
                 while let url = en.nextObject() as? URL {
+                    if path == projectPath, url.deletingLastPathComponent().path == path, !url.lastPathComponent.contains(" ◆ ") {
+                        en.skipDescendants()
+                        continue
+                    }
                     guard url.pathExtension.lowercased() == "3mf", let v = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey, .contentModificationDateKey]), v.isRegularFile == true, v.isSymbolicLink != true else { continue }
                     let sig = "\(v.fileSize ?? 0):\(v.contentModificationDate?.timeIntervalSince1970 ?? 0)"
                     signatures[url.path] = sig
@@ -423,7 +435,7 @@ final class LibraryViewModel: ObservableObject {
     }
     func printSources(_ item: ShelfItem) -> [URL] {
         item.sourcePaths.compactMap { path in
-            guard !path.hasPrefix(rootURL.path + "/") else { return nil }
+            guard !path.hasPrefix(rootURL.path + "/"), preferences.projectsPath.isEmpty || !path.hasPrefix(preferences.projectsPath + "/") else { return nil }
             let url = URL(fileURLWithPath: path)
             guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
                   values.isRegularFile == true, values.isSymbolicLink != true else { return nil }
@@ -448,6 +460,7 @@ final class LibraryViewModel: ObservableObject {
         return url
     }
     func workingCopy(for item: ShelfItem, fresh: Bool = false) throws -> URL {
+        if !preferences.projectsPath.isEmpty { return try projectCopy(item, fresh: fresh) }
         let base = rootURL.appendingPathComponent("WorkingCopies").appendingPathComponent(item.id)
         // Keep edited copies intact. A fresh download opens a clean, separate Studio project.
         let pointer = base.appendingPathComponent("active-copy.txt")
@@ -549,6 +562,7 @@ final class LibraryViewModel: ObservableObject {
             if actual == stored.id {
                 if let source = parsed.provenance { try await applyCapturedSource(source, itemID: stored.id); await reload() }
                 selectionID = stored.id
+                _ = try workingCopy(for: stored)
                 if parsed.openStudio { openInStudio(stored) }
                 return BrowserImportResult(itemID: stored.id, name: stored.title, usedLibrary: true, openedStudio: parsed.openStudio)
             }
@@ -556,12 +570,12 @@ final class LibraryViewModel: ObservableObject {
         statusMessage = L("link.resolving")
         let result = try await linkService.resolve(url, forceDownload: forceDownload)
         guard let repository else { throw ShelfError.message(L("library.unavailable")) }
-        let imported = try await repository.importFile(at: result.fileURL)
+        let imported = try await repository.importFile(at: result.fileURL, originalName: result.displayName)
         if let source = result.source { try await applyCapturedSource(source, itemID: imported.item.id) }
         await reload(); selectionID = imported.item.id
         statusMessage = result.reused ? L("link.reused") : L("link.downloaded")
-        if result.openStudio { openInStudio(imported.item, fresh: forceDownload || !preferStored) }
-        else if forceDownload || !preferStored { _ = try workingCopy(for: imported.item, fresh: true) }
+        _ = try workingCopy(for: imported.item, fresh: forceDownload || !preferStored)
+        if result.openStudio { openInStudio(imported.item) }
         return BrowserImportResult(itemID: imported.item.id, name: imported.item.title, usedLibrary: false, openedStudio: result.openStudio)
     }
     func importSavedBrowserFile(_ file: URL, page: URL?, freshCopy: Bool = false) async throws -> String {
@@ -571,7 +585,7 @@ final class LibraryViewModel: ObservableObject {
         if let page, let canonical = try? MakerWorldLinkPolicy.canonicalPage(page.absoluteString, includeProfile: false) {
             try await repository.updateSource(id: imported.item.id, source: MakerWorldSource(pageURL: canonical.absoluteString))
         }
-        if freshCopy { _ = try workingCopy(for: imported.item, fresh: true) }
+        _ = try workingCopy(for: imported.item, fresh: freshCopy)
         await reload()
         return imported.item.id
     }
@@ -596,7 +610,7 @@ final class LibraryViewModel: ObservableObject {
         do {
             let result = try await linkService.resolve(url)
             guard let repository else { throw ShelfError.message(L("library.unavailable")) }
-            let imported = try await repository.importFile(at: result.fileURL)
+            let imported = try await repository.importFile(at: result.fileURL, originalName: result.displayName)
             if let source = result.source { try await applyCapturedSource(source, itemID: imported.item.id) }
             await reload(); selectionID = imported.item.id
             statusMessage = result.reused ? L("link.reused") : L("link.downloaded")

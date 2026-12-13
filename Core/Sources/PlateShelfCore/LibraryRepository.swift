@@ -95,7 +95,7 @@ public actor LibraryRepository {
         if changed { try commit(candidate) }
     }
 
-    public func importFile(at source: URL, expectedSHA256: String? = nil, restoreTrashed: Bool = true) throws -> ImportResult {
+    public func importFile(at source: URL, expectedSHA256: String? = nil, restoreTrashed: Bool = true, originalName: String? = nil, projectOrigin: String? = nil) throws -> ImportResult {
         let expectedHash = expectedSHA256?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if let expectedHash {
             guard expectedHash.utf8.count == 64,
@@ -144,8 +144,8 @@ public actor LibraryRepository {
             let parsed = try ThreeMFReader(url: stagedArchive).parse()
             previews = parsed.previews
             let meta = parsed.metadata
-            item = LibraryItem(id: id, title: meta["title"]?.nonEmpty ?? source.deletingPathExtension().lastPathComponent,
-                               filename: source.lastPathComponent, filePath: archiveRelative,
+            item = LibraryItem(id: id, title: meta["title"]?.nonEmpty ?? originalName.map { ($0 as NSString).deletingPathExtension } ?? source.deletingPathExtension().lastPathComponent,
+                               filename: originalName.map { URL(fileURLWithPath: $0).lastPathComponent } ?? source.lastPathComponent, filePath: archiveRelative,
                                thumbnailPath: parsed.thumbnailPath, sourcePaths: [source.path],
                                designer: meta["designer"]?.nonEmpty,
                                modelID: (meta["designmodelid"] ?? meta["bambustudio:designmodelid"])?.nonEmpty,
@@ -153,6 +153,7 @@ public actor LibraryRepository {
                                profileTitle: meta["profiletitle"]?.nonEmpty, materials: parsed.materials,
                                printerModel: parsed.printerModel, plates: parsed.plates, hasGCode: parsed.hasGCode,
                                fileAddedAt: before.creationDate, filaments: parsed.filaments)
+            item.projectOrigin = projectOrigin
             candidate.append(item)
         }
 

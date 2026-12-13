@@ -164,6 +164,8 @@ struct ContentView: View {
     }
     private var libraryTools: some View {
         HStack(spacing: Design.small) {
+            Toggle(isOn: $model.groupVersions) { Image(systemName: "square.stack.3d.up") }
+                .toggleStyle(.button).help(L("project.group")).disabled(model.selectionMode || model.filter == .trash)
             Button(model.selectionMode ? L("done") : L("batch.select")) {
                 if model.selectionMode { model.endSelection() } else { model.selectionMode = true }
             }.disabled(model.isWorking)
@@ -183,7 +185,8 @@ struct ContentView: View {
         }
     }
     private var library: some View {
-        VStack(spacing: 0) {
+        let groups = model.projects
+        return VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: Design.regular) {
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .top, spacing: Design.regular) { libraryTitle; Spacer(minLength: Design.small); libraryTools }
@@ -215,11 +218,12 @@ struct ContentView: View {
             } else {
                 ScrollView {
                     if model.listMode {
-                        LazyVStack(spacing: Design.small) { ForEach(model.visibleItems) { item in modelRow(item) } }.padding(.horizontal, Design.large)
+                        LazyVStack(spacing: Design.small) { ForEach(groups.rows) { item in modelRow(item).overlay(alignment: .topTrailing) { groups.badge(item) } } }.padding(.horizontal, Design.large)
                     } else {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: Design.cardMin, maximum: Design.cardMax), spacing: Design.regular)], spacing: Design.regular) {
-                            ForEach(model.visibleItems) { item in
+                            ForEach(groups.rows) { item in
                                 ModelCard(item: item, imageURL: model.imageURL(item), selected: model.selectionMode ? model.selectedIDs.contains(item.id) : model.selectionID == item.id, printed: model.isPrinted(item), estimate: model.displayedEstimate(item), selectionMode: model.selectionMode) { model.selectItem(item) }
+                                    .overlay(alignment: .topTrailing) { groups.badge(item) }
                                     .contextMenu { itemMenu(item) }
                             }
                         }.padding(.horizontal, Design.large).padding(.bottom, Design.large)
