@@ -4,6 +4,7 @@ import WebKit
 
 @MainActor
 final class MakerWorldBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKDownloadDelegate, NSWindowDelegate {
+    var onPage: (() -> Void)?
     @Published var currentURL = MakerWorldBrowserPolicy.home
     @Published var title = "MakerWorld"
     @Published var canGoBack = false
@@ -230,7 +231,7 @@ final class MakerWorldBrowser: NSObject, ObservableObject, WKNavigationDelegate,
             }
         }
         canGoBack = view.canGoBack; canGoForward = view.canGoForward
-        if !view.isLoading { resolveMyCollections() }
+        if !view.isLoading { title = view.title ?? title; resolveMyCollections(); onPage?() }
     }
     // The gesture is valid only in the same document and for the immediate action.
     func recordGesture(document: URL, page: URL?, now: Date = Date()) {

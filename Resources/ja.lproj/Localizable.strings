@@ -606,3 +606,13 @@
 "project.versions" = "バージョンを比較";
 
 "project.reveal" = "Finderで作業ファイルを表示";
+
+"memory.history" = "履歴";
+
+"memory.saved" = "コレクション索引";
+
+"memory.clear" = "履歴を消去";
+
+"memory.hint" = "コレクションページで読み込んだモデルをこのMacに追加します。スクロールして追加できます。";
+
+"memory.index" = "このページのモデルを追加";

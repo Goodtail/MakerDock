@@ -606,3 +606,13 @@
 "project.versions" = "Compare versions";
 
 "project.reveal" = "Show working file in Finder";
+
+"memory.history" = "History";
+
+"memory.saved" = "Collection index";
+
+"memory.clear" = "Clear history";
+
+"memory.hint" = "Index models loaded on the collection page on this Mac. Scroll down on the page to add more.";
+
+"memory.index" = "Add models on this page";
