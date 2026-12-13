@@ -5,6 +5,7 @@ import WebKit
 @MainActor
 final class MakerWorldTab: Identifiable {
     let id = UUID()
+    var pending: URL?
     let section: ShelfFilter
     let browser: MakerWorldBrowser
     init(section: ShelfFilter, browser: MakerWorldBrowser) { self.section = section; self.browser = browser }
@@ -14,7 +15,11 @@ final class MakerWorldTab: Identifiable {
 final class MakerWorldWorkspace: ObservableObject {
     @Published private(set) var tabs: [MakerWorldTab] = []
     @Published private(set) var section: ShelfFilter = .makerWorld
-    @Published private var selections: [ShelfFilter: UUID] = [:]
+    var memoryFile: URL?
+    @Published var history = [BrowsingPage]()
+    @Published var saved = [BrowsingPage]()
+    @Published var memoryError: String?
+    @Published var selections: [ShelfFilter: UUID] = [:]
     @Published private var closedPages: [(ShelfFilter, URL)] = []
     private var handledRequest: UUID?
     private weak var model: LibraryViewModel?
@@ -80,7 +85,9 @@ final class MakerWorldWorkspace: ObservableObject {
     func show(model: LibraryViewModel) {
         self.model = model
         guard model.filter.isBrowser else { return }
+        restore(model)
         section = model.filter
+        defer { loadPending(); persist() }
         if let request = model.browserRequest, request.id != handledRequest {
             handledRequest = request.id
             if request.opensNewTab {
@@ -91,6 +98,7 @@ final class MakerWorldWorkspace: ObservableObject {
             }
             if active == nil { newTab(); return }
             if !request.restoresSession {
+                active?.pending = nil
                 if request.opensMyCollections { active?.browser.openMyCollections() }
                 else { active?.browser.load(request.url) }
             }
@@ -100,6 +108,7 @@ final class MakerWorldWorkspace: ObservableObject {
     func select(_ id: UUID) {
         guard let tab = tabs.first(where: { $0.id == id }), tab.section == section else { return }
         selections[section] = id
+        loadPending(); persist()
     }
     func newTab() {
         let tab = add(in: section, request: nil, foreground: true)
@@ -117,14 +126,20 @@ final class MakerWorldWorkspace: ObservableObject {
             return child.browser.webView
         }
         browser.closeTab = { [weak self, weak tab] in if let tab { self?.close(tab.id) } }
+        browser.onPage = { [weak self, weak tab] in if let tab { self?.remember(tab) } }
         tabs.append(tab)
         if foreground || selections[section] == nil { selections[section] = tab.id }
         if foreground { self.section = section; model?.filter = section }
         // WebKit performs the initial load itself for a window.open child.
-        if configuration == nil, let request { browser.webView.load(request) }
+        if configuration == nil, let request {
+            if let url = request.url, let safe = BrowsingPage.safe(url) { browser.currentURL = safe }
+            browser.webView.load(request)
+        }
+        persist()
         return tab
     }
     func close(_ id: UUID) {
+        defer { loadPending(); persist() }
         guard let index = tabs.firstIndex(where: { $0.id == id }), !tabs[index].browser.isTransferring else { return }
         let tab = tabs[index]
         if MakerWorldBrowserPolicy.isMakerWorld(tab.browser.currentURL) {
@@ -156,6 +171,7 @@ import SwiftUI
 struct MakerWorldWorkspaceView: View {
     @ObservedObject var model: LibraryViewModel
     @ObservedObject var workspace: MakerWorldWorkspace
+    @State private var showMemory = false
     @StateObject private var scroller = BrowserTabScroller()
     var body: some View {
         VStack(spacing: 0) {
@@ -179,6 +195,11 @@ struct MakerWorldWorkspaceView: View {
                     Image(systemName: "chevron.right").frame(width: 28, height: 34).contentShape(Rectangle())
                 }.buttonStyle(.plain).disabled(!scroller.canGoForward)
                     .help(L("browser.scrollTabsRight")).accessibilityLabel(L("browser.scrollTabsRight"))
+                Button { showMemory = true } label: {
+                    Image(systemName: workspace.section == .makerWorldCollections ? "books.vertical" : "clock.arrow.circlepath")
+                        .frame(width: 32, height: 32).contentShape(Rectangle())
+                }.buttonStyle(.plain).help(L("memory.history") + " · " + L("memory.saved"))
+                    .sheet(isPresented: $showMemory) { BrowserLibrary(workspace: workspace, model: model, collection: workspace.section == .makerWorldCollections) }
                 Button { workspace.newTab() } label: {
                     Image(systemName: "plus").frame(width: 32, height: 32).contentShape(Rectangle())
                 }.buttonStyle(.plain).help(L("browser.newTab") + " (⌘T)").accessibilityLabel(L("browser.newTab"))

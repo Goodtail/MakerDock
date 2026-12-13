@@ -161,3 +161,21 @@ extension IntegrationTests {
         XCTAssertEqual(try Data(contentsOf: new), try Data(contentsOf: vm.fileURL(item)))
     }
 }
+
+extension IntegrationTests {
+    @MainActor func testBrowserMemory() throws {
+        let vm = LibraryViewModel(rootOverride: temp)
+        let workspace = MakerWorldWorkspace()
+        workspace.restore(vm)
+        let tab = workspace.add(in: .makerWorldCollections, request: nil, foreground: false)
+        tab.browser.currentURL = URL(string: "https://makerworld.com/ko/models/123-box?token=private#profileId-42")!
+        workspace.remember(tab)
+        let workspace2 = MakerWorldWorkspace()
+        workspace2.restore(vm)
+        XCTAssertEqual(workspace2.history.first?.url.absoluteString, "https://makerworld.com/ko/models/123-box#profileId-42")
+        XCTAssertEqual(workspace2.tabs.first?.pending, workspace2.history.first?.url)
+        XCTAssertEqual(workspace2.tabs.first?.section, .makerWorldCollections)
+        XCTAssertNil(BrowsingPage.safe(URL(string: "https://makerworld.com/ko/oauth/callback?code=123")!))
+        XCTAssertNil(BrowsingPage.safe(URL(string: "https://example.org/ko/models/123")!))
+    }
+}

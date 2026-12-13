@@ -606,3 +606,13 @@
 "project.versions" = "比较版本";
 
 "project.reveal" = "在访达中显示工作文件";
+
+"memory.history" = "历史记录";
+
+"memory.saved" = "收藏索引";
+
+"memory.clear" = "清除历史记录";
+
+"memory.hint" = "将收藏页面已加载的模型添加到本机。向下滚动可添加更多。";
+
+"memory.index" = "添加当前页模型";
