@@ -39,3 +39,9 @@ Only share models, screenshots, logs, and diagnostic files you are comfortable m
 Build 22 stores eligible MakerWorld tab URLs, titles and up to 300 recent pages in the local library. Clear history in the browser history panel. Open tabs remain separate. A collection index contains links and names from the loaded page only when you choose to add them. Remove indexed links individually. The project directory holds editable files and may sync if you select a cloud folder.
 
 The optional unpacked Chrome extension forwards a requested Studio link with its model and profile URLs through the MakerDock scheme. Enable this in settings only if you want external applications to be able to trigger downloads from supported hosts and launch Studio. A custom URL does not authenticate the sender.
+
+### Optional 3D Workshop
+
+The local editor works without an account. Opening the workshop checks the installed Codex CLI sign-in status. Sign-in is handled by that CLI. MakerDock does not read the OAuth token. Sending a question shares the question, up to five recent exchanges, project name, printer preset, materials, dimensions, selected part description, and any image attached to that request with Codex. When enabled, web search may share search terms with search providers. Account terms and usage limits apply.
+
+Project folders may contain conversation text, copies of attached images, geometry exports, and editable files. Delete those separately when removing a project. Only send content you want to share. MakerDock does not publish models automatically. The MakerWorld button prepares a file and opens the website so you can review licensing, attribution, and submission.

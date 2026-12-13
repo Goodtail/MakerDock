@@ -113,6 +113,7 @@ final class LibraryViewModel: ObservableObject {
     private var grantedURLs: [URL] = []
     @Published var errorMessage: String?
     @Published var statusMessage = ""
+    @Published var workshop: WorkshopProject?
     @Published var groupVersions = true
     @Published var preferences = ShelfPreferences()
     @Published var showSettings = false

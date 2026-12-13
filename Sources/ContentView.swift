@@ -49,9 +49,13 @@ struct ContentView: View {
                     }
                     Button { Task { await model.refresh() } } label: { Label(L("refresh"), systemImage: "arrow.clockwise") }.disabled(model.isWorking)
                 }
+                Button { model.workshop = WorkshopProject(source: nil) } label: {
+                    Label(L("workshop.title"), systemImage: "cube.transparent")
+                }.help(L("workshop.title"))
                 Button { model.showSettings = true } label: { Label(L("settings"), systemImage: "gearshape") }
             }
         }
+        .sheet(item: $model.workshop) { Workshop(model: model, project: $0) }
         .sheet(isPresented: $model.showSettings) { SettingsView(model: model) }
         .sheet(item: $model.categoryEditor) { request in CategoryEditorSheet(model: model, request: request) }
         .sheet(item: $model.fusionSelection) { selection in FusionSelectionSheet(model: model, selection: selection) }

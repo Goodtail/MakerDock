@@ -31,6 +31,9 @@ struct ItemInspector: View {
                         Label(L("mesh.preview"), systemImage: "cube").frame(maxWidth: .infinity).padding(.vertical, 9)
                     }.buttonStyle(.plain).foregroundStyle(Design.accent).dockGlass()
                         .sheet(isPresented: $preview) { ModelPreview(item: item, model: model) }
+                    Button { model.workshop = WorkshopProject(source: item) } label: {
+                        Label(L("workshop.title"), systemImage: "slider.horizontal.3").frame(maxWidth: .infinity)
+                    }
                     Button { model.openInStudio(item) } label: { Label(L("studio.open"), systemImage: "arrow.up.forward.app").frame(maxWidth: .infinity).padding(.vertical, Design.tiny) }
                     .buttonStyle(.borderedProminent).tint(Design.action).foregroundStyle(Color.white)
                     Button { model.openInFusion(item) } label: {
@@ -225,7 +228,7 @@ struct ItemInspector: View {
                 }
             } else {
                 Text(L("source.missing")).font(Design.caption).foregroundStyle(Design.secondary)
-                HStack {
+                VStack(alignment: .leading, spacing: 6) {
                     Button { model.openSource(item) } label: { Label(L("browser.findModel"), systemImage: "magnifyingglass") }.buttonStyle(.bordered)
                     Button(L("source.edit")) { showSourceEditor = true }.buttonStyle(.bordered)
                 }

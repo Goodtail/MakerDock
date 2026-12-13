@@ -626,3 +626,53 @@
 "chrome.enable" = "Chrome拡張から開くことを許可";
 
 "chrome.hint" = "有効にすると他のアプリやサイトからも対応するファイルを取得してStudioを開けます。";
+
+"workshop.title" = "3Dワークショップ";
+
+"workshop.name" = "プロジェクト名を入力";
+
+"workshop.invalid" = "寸法と壁の厚さを確認してください。";
+
+"workshop.select" = "元のモデルから部品を選んでください。";
+
+"workshop.retry" = "Codex CLIとログインを確認してください。";
+
+"workshop.install" = "最新のCodex CLIをインストールしてください。";
+
+"workshop.login" = "ChatGPTでログイン";
+
+"workshop.resize" = "サイズ変更";
+
+"workshop.box" = "直方体";
+
+"workshop.cylinder" = "円柱";
+
+"workshop.tray" = "トレイ";
+
+"workshop.wall" = "壁";
+
+"workshop.reset" = "元に戻す";
+
+"workshop.exportHint" = "形状のみ新しい3MFに保存します。色と印刷設定はStudioで指定してください。";
+
+"workshop.save" = "新しい版を保存";
+
+"workshop.upload" = "ファイルとアップロード画面を開く。公開前にライセンスを確認してください。";
+
+"workshop.privacy" = "送信すると質問、最近の会話、プロジェクト名、プリンター、素材、寸法、写真がCodexに渡ります。MakerWorldをオンにするとウェブ検索します。";
+
+"workshop.example" = "例「80 × 50 × 25 mm、壁厚2 mmのトレイを作って」";
+
+"workshop.apply" = "プレビューに適用";
+
+"workshop.prompt" = "検索・編集・印刷相談";
+
+"workshop.layer" = "積層";
+
+"workshop.walls" = "外壁数";
+
+"workshop.infill" = "充填";
+
+"workshop.processHint" = "全体設定をコピーに適用します。Studioで部品設定とノズルを確認してください。";
+
+"workshop.reopen" = "会話を開く";
