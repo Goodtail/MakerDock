@@ -680,3 +680,33 @@
 "project.modelChange" = "模型数据已变更";
 
 "project.settingsChange" = "设置已变更";
+
+"desk.new" = "新建 3D 项目";
+"desk.import" = "导入";
+"desk.overview" = "概览";
+"desk.files" = "文件和版本";
+"desk.records" = "笔记和记录";
+"desk.time" = "预计时间";
+"desk.weight" = "用量";
+"desk.more" = "更多";
+"desk.search" = "搜索模型、材料或标签";
+"desk.queue" = "加入队列";
+"desk.done" = "记录打印";
+"desk.newchat" = "想制作什么？";
+"desk.chat" = "助手";
+"desk.pick" = "拖放或导入文件";
+"desk.appearance" = "通用";
+"desk.connection" = "集成";
+"desk.shortpreview" = "查看 3D";
+"desk.material" = "材料";
+"desk.print" = "打印机";
+"desk.library" = "资料库";
+"desk.projectCount" = "%d 个项目 · %d 个文件";
+"desk.grid" = "网格视图";
+"desk.list" = "列表视图";
+"desk.find" = "搜索";
+"desk.tray" = "制作小托盘";
+"desk.trayPrompt" = "做一个 80 × 50 × 25 mm、壁厚 2 mm 的托盘。";
+"desk.models" = "在 MakerWorld 查找";
+"desk.modelPrompt" = "在 MakerWorld 帮我找几款桌面收纳模型。";
+"desk.attach" = "添加图片";

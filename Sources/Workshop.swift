@@ -41,10 +41,10 @@ struct Workshop: View {
         return "\(selected + 1) · \(part.name.prefix(64)) · \(meshDimensions(b.max - b.min))"
     }
     var body: some View {
-        VStack(spacing: 14) {
-            HStack {
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
                 Label(L("workshop.title"), systemImage: "cube.transparent").font(.title3.bold())
-                TextField(L("workshop.name"), text: $title).textFieldStyle(.roundedBorder)
+                TextField(L("workshop.name"), text: $title).textFieldStyle(.plain).padding(.horizontal, 12).frame(height: 32).background(Design.preview, in: RoundedRectangle(cornerRadius: 9))
                     .disabled(directory != nil || project.source != nil || locked)
                 if project.source == nil, directory == nil, !recent.isEmpty {
                     Menu(L("workshop.reopen")) {
@@ -66,20 +66,21 @@ struct Workshop: View {
                 if client.signedIn { Label("Codex", systemImage: "checkmark.circle").foregroundStyle(.secondary) }
                 else { Button(L("workshop.login")) { Task { await client.check(login: true) } }.disabled(client.busy) }
                 Button(L("done")) { dismiss() }.keyboardShortcut(.cancelAction).disabled(saving)
-            }
-            HStack(spacing: 16) {
-                geometry.frame(maxWidth: .infinity)
+            }.padding(.horizontal, 20).padding(.vertical, 13)
+            Divider()
+            HStack(spacing: 0) {
+                geometry.padding(18).frame(maxWidth: .infinity, maxHeight: .infinity)
                 Divider()
-                chat.frame(width: 334)
+                chat.padding(18).frame(width: 356).background(Design.sidebarSurface)
             }
             if let error = issue ?? client.error {
                 HStack {
                     Text(error).lineLimit(3).foregroundStyle(.orange).textSelection(.enabled)
                     Spacer()
                     Button { issue = nil; client.error = nil } label: { Image(systemName: "xmark") }
-                }
+                }.padding(12)
             }
-        }.padding(20).frame(width: 910, height: 648)
+        }.frame(width: 926, height: 642).background(Design.canvas).foregroundStyle(Design.ink)
             .task { await prepare() }
             .onChange(of: settings) { _ in savedURL = nil }
             .onChange(of: draft) { _ in render() }
@@ -89,7 +90,7 @@ struct Workshop: View {
     private var geometry: some View {
         VStack(alignment: .leading, spacing: 12) {
             ZStack {
-                Design.preview
+                ModelStage()
                 if loading { ProgressView() }
                 else if !preview.isEmpty { MeshScene(parts: preview, selected: $selected).id(revision) }
                 else { Text(L("mesh.failed")) }
@@ -106,7 +107,7 @@ struct Workshop: View {
                 ForEach([ShapeDraft.Kind.box, .cylinder, .tray], id: \.self) { kind in
                     Button(L("workshop." + kind.rawValue)) {
                         selected = nil; target = nil; editing = true; draft = ShapeDraft(kind: kind); render()
-                    }.tint(editing && draft.kind == kind ? Design.accent : nil)
+                    }.buttonStyle(WorkspaceButton(kind: editing && draft.kind == kind ? .selected : .quiet))
                 }
                 Spacer()
                 Button(L("workshop.reset")) {
@@ -136,11 +137,11 @@ struct Workshop: View {
             }
             Text(L(!editing && settings != nil ? "workshop.processHint" : "workshop.exportHint")).font(.caption).foregroundStyle(.secondary)
             HStack {
-                Button(L("workshop.save")) { Task { await save(open: false) } }
-                Button(L("studio.open")) { Task { await save(open: true) } }.buttonStyle(.borderedProminent)
+                Button(L("workshop.save")) { Task { await save(open: false) } }.buttonStyle(WorkspaceButton(kind: .outline))
+                Button(L("studio.open")) { Task { await save(open: true) } }.buttonStyle(WorkspaceButton(kind: .primary))
                 Spacer()
                 Button { Task { await upload() } } label: { Label("MakerWorld", systemImage: "square.and.arrow.up") }
-                    .help(L("workshop.upload"))
+                    .buttonStyle(WorkspaceButton()).help(L("workshop.upload"))
             }.disabled(locked || rendering || preview.isEmpty || (editing ? !draft.valid : settings?.valid == false))
             if let savedURL {
                 Button { NSWorkspace.shared.activateFileViewerSelecting([savedURL]) } label: {
@@ -158,21 +159,42 @@ struct Workshop: View {
         }
     }
 
+    private func suggestion(_ name: String, symbol: String, prompt: String, online: Bool) -> some View {
+        Button {
+            message = L(prompt)
+            search = online
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: symbol).foregroundStyle(Design.secondary).frame(width: 18)
+                Text(L(name))
+                Spacer()
+                Image(systemName: "arrow.up.left").font(.caption).foregroundStyle(Design.secondary)
+            }
+        }.buttonStyle(WorkspaceButton(kind: .outline, height: 40)).disabled(saving || loading)
+    }
+
     private var chat: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(L("workshop.privacy")).font(.caption).foregroundStyle(.secondary)
+            Label(L("desk.chat"), systemImage: "bubble.left.and.text.bubble.right").font(Design.heading)
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 14) {
                         if turns.isEmpty {
-                            Text(L("workshop.example")).foregroundStyle(.secondary).padding(14).dockGlass()
+                            VStack(alignment: .leading, spacing: 9) {
+                                Image(systemName: "cube.transparent").font(.system(size: 32, weight: .light)).foregroundStyle(Design.accent)
+                                Text(L("desk.newchat")).font(.system(size: 22, weight: .semibold)).tracking(-0.5).padding(.bottom, 9)
+                                suggestion("desk.tray", symbol: "tray", prompt: "desk.trayPrompt", online: false)
+                                suggestion("desk.models", symbol: "globe", prompt: "desk.modelPrompt", online: true)
+                            }.padding(.top, 46)
                         }
                         ForEach(turns) { turn in
                             VStack(alignment: .leading, spacing: 7) {
                                 if let selection = turn.selection { Text(selection).font(.caption).foregroundStyle(.secondary) }
                                 if turn.image != nil { Image(systemName: "photo") }
-                                Text(turn.question).padding(10).background(Design.selection, in: RoundedRectangle(cornerRadius: 12))
-                                Text(turn.reply.message).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                                Text(turn.question).textSelection(.enabled).padding(12)
+                                    .background(Design.selection, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                    .frame(maxWidth: .infinity, alignment: .trailing).padding(.leading, 24).padding(.bottom, 7)
+                                Text(turn.reply.message).lineSpacing(3).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                                 ForEach(turn.reply.candidates ?? [], id: \.url) { result in
                                     if let page = result.page {
                                         Button { dismiss(); model.showMakerWorld(page) } label: {
@@ -203,19 +225,23 @@ struct Workshop: View {
                 TextField(L("workshop.prompt"), text: $message, axis: .vertical)
                     .lineLimit(2...5).textFieldStyle(.plain).disabled(locked)
                 HStack {
-                    Button { attach() } label: { Image(systemName: "paperclip") }.disabled(locked)
-                    Toggle("MakerWorld", isOn: $search).toggleStyle(.button).disabled(locked)
+                    WorkspaceIcon(symbol: "paperclip", hint: L("desk.attach")) { attach() }.disabled(locked)
+                    Button { search.toggle() } label: { Label("MakerWorld", systemImage: "globe") }
+                        .buttonStyle(WorkspaceButton(kind: search ? .accent : .outline, height: 28))
+                        .accessibilityAddTraits(search ? .isSelected : []).disabled(locked)
                     Spacer()
                     if client.busy {
                         ProgressView().controlSize(.small)
                         Button { client.cancel() } label: { Image(systemName: "stop.fill") }
                     } else {
-                        Button { Task { await send() } } label: { Image(systemName: "arrow.up") }
-                            .buttonStyle(.borderedProminent).keyboardShortcut(.return, modifiers: .command)
+                        Button { Task { await send() } } label: { Image(systemName: "arrow.up").frame(width: 18) }
+                            .buttonStyle(WorkspaceButton(kind: .primary, height: 32, inset: 7)).keyboardShortcut(.return, modifiers: .command)
                             .disabled(locked || !client.signedIn || message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
                 }
-            }.padding(14).dockGlass()
+            }.padding(12).background(Design.canvas, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Design.divider))
+            Text(L("workshop.privacy")).font(.caption).foregroundStyle(Design.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 

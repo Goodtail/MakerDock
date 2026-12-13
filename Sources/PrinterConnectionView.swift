@@ -54,7 +54,7 @@ struct PrinterStatusCard: View {
                 HStack {
                     Label(L("printer.title"), systemImage: "printer").font(Design.value)
                     Spacer()
-                    Button(L(monitor.configuration.valid ? "settings" : "printer.connectTitle")) { model.showSettings = true }.buttonStyle(.link)
+                    Button(L(monitor.configuration.valid ? "settings" : "printer.connectTitle")) { model.openSettings(.printer) }.buttonStyle(.link)
                 }
                 if monitor.configuration.valid {
                     Text(monitor.label).font(Design.value).foregroundStyle(Design.accent).fixedSize(horizontal: false, vertical: true)

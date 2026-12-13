@@ -680,3 +680,33 @@
 "project.modelChange" = "Model data changed";
 
 "project.settingsChange" = "Settings changed";
+
+"desk.new" = "New 3D project";
+"desk.import" = "Import";
+"desk.overview" = "Overview";
+"desk.files" = "Files & versions";
+"desk.records" = "Notes & prints";
+"desk.time" = "Print time";
+"desk.weight" = "Weight";
+"desk.more" = "More options";
+"desk.search" = "Search models, materials, tags";
+"desk.queue" = "Queue";
+"desk.done" = "Log print";
+"desk.newchat" = "What are you making?";
+"desk.chat" = "Assistant";
+"desk.pick" = "Drop files here or import";
+"desk.appearance" = "General";
+"desk.connection" = "Integrations";
+"desk.shortpreview" = "View 3D";
+"desk.material" = "Material";
+"desk.print" = "Printer";
+"desk.library" = "Library";
+"desk.projectCount" = "%d projects · %d files";
+"desk.grid" = "Grid view";
+"desk.list" = "List view";
+"desk.find" = "Search";
+"desk.tray" = "Design a small tray";
+"desk.trayPrompt" = "Make an 80 × 50 × 25 mm tray with 2 mm walls.";
+"desk.models" = "Find on MakerWorld";
+"desk.modelPrompt" = "Suggest desk organizers on MakerWorld.";
+"desk.attach" = "Attach image";

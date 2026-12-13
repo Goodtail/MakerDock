@@ -61,3 +61,50 @@ final class LayoutTests: XCTestCase {
         }
     }
 }
+
+extension LayoutTests {
+    @MainActor func testWorkspaceThemes() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let model = LibraryViewModel(rootOverride: root)
+        model.items = (0..<12).map { index in
+            ShelfItem(id: "model-\(index)", title: "Desk organizer · stackable drawer \(index)",
+                      filename: "Drawer \(index).3mf", filePath: "Files/Drawer \(index).3mf",
+                      designer: "Maker", materials: ["PLA", "PETG"],
+                      plates: [PlateRecord(id: "1", name: "Tray", estimatedSeconds: 3800)],
+                      favorite: index.isMultiple(of: 3))
+        }
+        model.categories = [LibraryCategory(name: "데스크 정리"), LibraryCategory(name: "생활 소품"), LibraryCategory(name: "도구")]
+        model.selectionID = model.items.first?.id
+        model.printQueue = model.items.prefix(3).map { PrintQueueEntry(id: $0.id) }
+        let captures = FileManager.default.temporaryDirectory.appendingPathComponent("MakerDock-LayoutQA.noindex")
+        try FileManager.default.createDirectory(at: captures, withIntermediateDirectories: true)
+        let cases: [(name: String, width: CGFloat, dark: Bool)] = [
+            ("wide", 1390, false), ("medium", 1150, true), ("compact", 860, false),
+            ("list", 1240, true), ("queue", 1200, false), ("selection", 860, true)
+        ]
+        for (name, width, dark) in cases {
+            model.filter = name == "queue" ? .queue : .all
+            model.listMode = name == "list"
+            model.selectionMode = name == "selection"
+            let screen = ContentView(model: model)
+            let host = NSHostingView(rootView: screen.environment(\.locale, Locale(identifier: "ko")).preferredColorScheme(dark ? .dark : .light))
+            let rect = NSRect(x: 0, y: 0, width: width, height: width == 860 ? 690 : 850)
+            let window = NSWindow(contentRect: rect, styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+            window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            window.isReleasedWhenClosed = false
+            window.contentView = host
+            window.setContentSize(rect.size)
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(nanoseconds: 180_000_000)
+            host.layoutSubtreeIfNeeded()
+            XCTAssertLessThanOrEqual(host.fittingSize.width, width, name)
+            XCTAssertEqual(host.bounds.width, width, accuracy: 1, name)
+            XCTAssertLessThanOrEqual(host.fittingSize.height, rect.height, name)
+            let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: rep)
+            try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: captures.appendingPathComponent("workspace-" + name + ".png"))
+            window.close()
+        }
+    }
+}

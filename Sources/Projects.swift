@@ -31,12 +31,6 @@ extension ShelfItem {
 struct ProjectRows {
     let rows: [ShelfItem]
     let versions: [String: [ShelfItem]]
-    @ViewBuilder func badge(_ item: ShelfItem) -> some View {
-        if let count = versions[item.id]?.count, count > 1 {
-            Label("\(count)", systemImage: "square.stack").font(.caption.bold()).padding(.horizontal, 9)
-                .padding(.vertical, 5).background(.regularMaterial, in: Capsule()).padding(8).allowsHitTesting(false)
-        }
-    }
 }
 
 extension LibraryViewModel {
@@ -138,22 +132,23 @@ struct VersionList: View {
             } label: { Label(item.readableName, systemImage: "folder").lineLimit(1).truncationMode(.middle) }
                 .buttonStyle(.link).help(L("project.reveal"))
             if versions.count > 1 {
-                DisclosureGroup(L("project.versions") + " (\(versions.count))") {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(L("project.versions") + " (\(versions.count))").font(Design.heading).padding(.top, 8)
                     ForEach(Array(versions.enumerated()), id: \.element.id) { index, version in
                         HStack(spacing: 3) {
-                        Button { model.selectionID = version.id } label: {
-                            HStack {
-                                Image(systemName: version.id == item.id ? "checkmark.circle.fill" : "circle")
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(version.importedAt.formatted(date: .abbreviated, time: .standard)).bold()
-                                    VersionChanges(url: model.fileURL(version), older: versions.indices.contains(index + 1) ? model.fileURL(versions[index + 1]) : nil)
-                                    Text(version.readableName).lineLimit(1).truncationMode(.middle)
-                                    Text(([version.materials.joined(separator: ", "), version.printerModel, version.profileTitle, version.note].compactMap { $0 }.filter { !$0.isEmpty } + ["\(version.plates.count)P"]).joined(separator: " · ")).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                            }.padding(6).background(version.id == item.id ? Design.selection : .clear, in: RoundedRectangle(cornerRadius: 8))
-                        }.buttonStyle(.plain)
-                        Button { preview = version } label: { Image(systemName: "cube") }.buttonStyle(.borderless).help(L("mesh.preview"))
+                            Button { model.selectionID = version.id } label: {
+                                HStack {
+                                    Image(systemName: version.id == item.id ? "checkmark.circle.fill" : "circle")
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(version.importedAt.formatted(date: .abbreviated, time: .standard)).bold()
+                                        VersionChanges(url: model.fileURL(version), older: versions.indices.contains(index + 1) ? model.fileURL(versions[index + 1]) : nil)
+                                        Text(version.readableName).lineLimit(1).truncationMode(.middle)
+                                        Text(([version.materials.joined(separator: ", "), version.printerModel, version.profileTitle, version.note].compactMap { $0 }.filter { !$0.isEmpty } + ["\(version.plates.count)P"]).joined(separator: " · ")).foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                }.padding(6).background(version.id == item.id ? Design.selection : .clear, in: RoundedRectangle(cornerRadius: 8))
+                            }.buttonStyle(.plain)
+                            Button { preview = version } label: { Image(systemName: "cube") }.buttonStyle(.borderless).help(L("mesh.preview"))
                         }
                     }
                 }

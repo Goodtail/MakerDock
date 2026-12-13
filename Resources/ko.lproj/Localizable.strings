@@ -680,3 +680,33 @@
 "project.modelChange" = "모델 데이터 변경";
 
 "project.settingsChange" = "설정 변경";
+
+"desk.new" = "새 3D 작업";
+"desk.import" = "가져오기";
+"desk.overview" = "개요";
+"desk.files" = "파일과 버전";
+"desk.records" = "메모와 기록";
+"desk.time" = "예상 시간";
+"desk.weight" = "사용량";
+"desk.more" = "더 보기";
+"desk.search" = "모델, 재료, 태그 검색";
+"desk.queue" = "대기열 추가";
+"desk.done" = "완료 기록";
+"desk.newchat" = "어떤 작업을 할까요?";
+"desk.chat" = "작업 도우미";
+"desk.pick" = "파일을 놓거나 가져오세요";
+"desk.appearance" = "일반";
+"desk.connection" = "연동";
+"desk.shortpreview" = "3D 보기";
+"desk.material" = "재료";
+"desk.print" = "프린터";
+"desk.library" = "보관함";
+"desk.projectCount" = "%d개 프로젝트 · %d개 파일";
+"desk.grid" = "그리드 보기";
+"desk.list" = "목록 보기";
+"desk.find" = "검색";
+"desk.tray" = "작은 트레이 만들기";
+"desk.trayPrompt" = "가로 80, 세로 50, 높이 25mm, 벽 두께 2mm 트레이를 만들어 줘.";
+"desk.models" = "MakerWorld에서 찾기";
+"desk.modelPrompt" = "MakerWorld에서 책상 정리에 쓸 모델을 추천해 줘.";
+"desk.attach" = "사진 첨부";

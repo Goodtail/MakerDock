@@ -18,9 +18,13 @@ struct PlateShelfApp: App {
                 .onChange(of: appearance) { ShelfAppearance.apply($0) }
                 .onOpenURL { url in Task { await model.handle(url) } }
         }
+        .windowToolbarStyle(.unifiedCompact(showsTitle: false))
         .windowResizability(.contentMinSize)
         .defaultSize(width: Design.windowWidth, height: Design.windowHeight)
         .commands {
+            CommandGroup(replacing: .appSettings) {
+                Button(L("settings")) { model.openSettings(.general) }.keyboardShortcut(",")
+            }
             CommandGroup(replacing: .newItem) {
                 Button(L("import.files")) { model.chooseFiles() }.keyboardShortcut("o")
                 Button(L("import.folder")) { model.chooseFolder() }.keyboardShortcut("o", modifiers: [.command, .shift])

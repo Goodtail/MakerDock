@@ -2,6 +2,23 @@ import SwiftUI
 import SceneKit
 import PlateShelfCore
 
+struct ModelStage: View {
+    var body: some View {
+        LinearGradient(colors: [Design.preview, Design.sidebarSurface], startPoint: .top, endPoint: .bottom)
+            .overlay {
+                Canvas { context, size in
+                    var marks = Path()
+                    for x in stride(from: CGFloat(9), to: size.width, by: 18) {
+                        for y in stride(from: CGFloat(9), to: size.height, by: 18) {
+                            marks.addEllipse(in: CGRect(x: x, y: y, width: 1.5, height: 1.5))
+                        }
+                    }
+                    context.fill(marks, with: .color(Design.secondary.opacity(0.28)))
+                }
+            }.allowsHitTesting(false)
+    }
+}
+
 struct MeshScene: NSViewRepresentable {
     let parts: [PrintMesh]
     @Binding var selected: Int?
@@ -84,10 +101,10 @@ struct ModelPreview: View {
                     Image(systemName: "photo").tag(false)
                     Text("3D").tag(true)
                 }.pickerStyle(.segmented).frame(width: 130)
-                Button(L("done")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(L("done")) { dismiss() }.buttonStyle(WorkspaceButton(kind: .primary)).keyboardShortcut(.cancelAction)
             }
             ZStack {
-                Design.preview
+                ModelStage()
                 if !shape { ModelImage(url: model.imageURL(item)) }
                 else if failed { Text(L("mesh.failed")) }
                 else if parts.isEmpty { ProgressView() }
@@ -104,7 +121,7 @@ struct ModelPreview: View {
                     }
                 }
             }
-        }.padding(20).frame(width: 750, height: 550)
+        }.padding(20).frame(width: 750, height: 550).background(Design.canvas).foregroundStyle(Design.ink)
         .task(id: shape) {
             guard shape, parts.isEmpty else { return }
             let url = model.fileURL(item)

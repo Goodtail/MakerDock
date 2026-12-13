@@ -680,3 +680,33 @@
 "project.modelChange" = "モデルデータ変更";
 
 "project.settingsChange" = "設定変更";
+
+"desk.new" = "新規3Dプロジェクト";
+"desk.import" = "読み込む";
+"desk.overview" = "概要";
+"desk.files" = "ファイルと版";
+"desk.records" = "メモと履歴";
+"desk.time" = "予想時間";
+"desk.weight" = "使用量";
+"desk.more" = "その他";
+"desk.search" = "モデル、素材、タグを検索";
+"desk.queue" = "キューに追加";
+"desk.done" = "印刷を記録";
+"desk.newchat" = "何を作りますか？";
+"desk.chat" = "アシスタント";
+"desk.pick" = "ファイルをドロップまたは読み込む";
+"desk.appearance" = "一般";
+"desk.connection" = "連携";
+"desk.shortpreview" = "3D表示";
+"desk.material" = "素材";
+"desk.print" = "プリンター";
+"desk.library" = "ライブラリ";
+"desk.projectCount" = "%d件のプロジェクト・%d個のファイル";
+"desk.grid" = "グリッド表示";
+"desk.list" = "リスト表示";
+"desk.find" = "検索";
+"desk.tray" = "小さなトレーを作る";
+"desk.trayPrompt" = "80 × 50 × 25 mm、壁の厚さが2 mmのトレーを作って。";
+"desk.models" = "MakerWorldで探す";
+"desk.modelPrompt" = "MakerWorldでデスク整理に使えるモデルを探して。";
+"desk.attach" = "画像を添付";

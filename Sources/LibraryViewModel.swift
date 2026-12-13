@@ -117,6 +117,11 @@ final class LibraryViewModel: ObservableObject {
     @Published var groupVersions = true
     @Published var preferences = ShelfPreferences()
     @Published var showSettings = false
+    @Published var settingsPage: SettingsView.Page = .general
+    func openSettings(_ page: SettingsView.Page) {
+        settingsPage = page
+        showSettings = true
+    }
     @Published var listMode = false
     @Published var sort: ShelfSort = .recent
     @Published var archiveStatus = ""

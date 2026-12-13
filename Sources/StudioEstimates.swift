@@ -220,7 +220,7 @@ actor StudioEstimateService {
         runNextEstimate()
     }
     func calculateEstimate(_ item: ShelfItem) {
-        guard let configuration = estimateConfiguration else { showSettings = true; return }
+        guard let configuration = estimateConfiguration else { openSettings(.printer); return }
         let request = EstimateRequest(itemID: item.id, configurationKey: configuration.key)
         failedEstimateKeys.remove(request.key); estimateErrors[item.id] = nil
         requestEstimate(request)
