@@ -179,3 +179,17 @@ extension IntegrationTests {
         XCTAssertNil(BrowsingPage.safe(URL(string: "https://example.org/ko/models/123")!))
     }
 }
+
+extension IntegrationTests {
+    @MainActor func testMakerLabAndChrome() throws {
+        XCTAssertTrue(MakerWorldBrowser.isMakerLab(URL(string: "https://makerworld.com/ko/makerlab/makeMySign/edit/99254184?from=model_page")))
+        XCTAssertEqual(MakerWorldBrowser.modelDownloadName("Sign", mime: nil, makerLab: true), "Sign.3mf")
+        XCTAssertEqual(MakerWorldBrowser.modelDownloadName("Sign.stl", mime: nil, makerLab: true), "Sign.stl")
+        XCTAssertNil(MakerWorldBrowser.modelDownloadName("p.png", mime: "image/png", makerLab: true))
+        let link = "makerdock://chrome?url=https%3A%2F%2Fmakerworld.bblmw.com%2Fa.3mf"
+        XCTAssertThrowsError(try MakerWorldBrowserPolicy.chromeLink(URL(string: link)!))
+        let full = link + "&source=https%3A%2F%2Fmakerworld.com%2Fko%2Fmodels%2F123-example"
+        XCTAssertEqual(try MakerWorldBrowserPolicy.chromeLink(URL(string: full)!).host, "open")
+        XCTAssertThrowsError(try MakerWorldBrowserPolicy.chromeLink(URL(string: full + "&action=import")!))
+    }
+}

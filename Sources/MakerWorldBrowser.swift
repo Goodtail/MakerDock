@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import WebKit
+import PlateShelfCore
 
 @MainActor
 final class MakerWorldBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKDownloadDelegate, NSWindowDelegate {
@@ -310,6 +311,21 @@ final class MakerWorldBrowser: NSObject, ObservableObject, WKNavigationDelegate,
             }
         }
     }
+    static func isMakerLab(_ url: URL?) -> Bool {
+        MakerWorldBrowserPolicy.isMakerWorld(url) && url?.pathComponents.contains("makerlab") == true
+    }
+
+    static func modelDownloadName(_ suggested: String, mime: String?, makerLab: Bool) -> String? {
+        var name = URL(fileURLWithPath: suggested).lastPathComponent
+        let ext = (name as NSString).pathExtension.lowercased()
+        if ext == "3mf" || ext == "stl" { return name }
+        if name.isEmpty || name == "/" || name == "." { name = "MakerLab" }
+        if ["model/3mf", "application/vnd.ms-package.3dmanufacturing-3dmodel+xml"].contains(mime) { return name + ".3mf" }
+        if ["model/stl", "application/sla"].contains(mime) { return name + ".stl" }
+        if makerLab && ["", "bin", "download"].contains(ext) { return name + ".3mf" }
+        return nil
+    }
+
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url else { decisionHandler(.cancel); return }
         let scheme = url.scheme?.lowercased() ?? ""
@@ -336,6 +352,14 @@ final class MakerWorldBrowser: NSObject, ObservableObject, WKNavigationDelegate,
             _ = openTab?(action.request, nil, action.modifierFlags.contains(.shift))
             return
         }
+        if Self.isMakerLab(webView.url), trusted(action.sourceFrame) {
+            if scheme == "blob", url.absoluteString.hasPrefix("blob:https://makerworld.com/") || url.absoluteString.hasPrefix("blob:https://www.makerworld.com/") {
+                decisionHandler(.download); return
+            }
+            if scheme == "https", ["3mf", "stl", "zip"].contains(url.pathExtension.lowercased()) || action.shouldPerformDownload {
+                decisionHandler(.download); return
+            }
+        }
         if scheme == "https" || scheme == "http" {
             if url.pathExtension.lowercased() == "3mf", trusted(action.sourceFrame),
                let link = try? MakerWorldBrowserPolicy.handoff(remote: url, name: url.lastPathComponent, page: origin(document: action.sourceFrame.request.url, fallback: webView.url)) {
@@ -355,7 +379,9 @@ final class MakerWorldBrowser: NSObject, ObservableObject, WKNavigationDelegate,
         decisionHandler(.cancel)
     }
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
-        decisionHandler(response.canShowMIMEType ? .allow : .download)
+        let filename = response.response.suggestedFilename ?? ""
+        let modelFile = Self.modelDownloadName(filename, mime: response.response.mimeType, makerLab: false)
+        decisionHandler(response.canShowMIMEType && modelFile == nil ? .allow : .download)
     }
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         if webView === self.webView { collectionsResolutionID = nil }
@@ -438,14 +464,16 @@ final class MakerWorldBrowser: NSObject, ObservableObject, WKNavigationDelegate,
     func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
         let name = URL(fileURLWithPath: suggestedFilename).lastPathComponent
         let key = ObjectIdentifier(download)
-        if URL(fileURLWithPath: name).pathExtension.lowercased() == "3mf" {
+        if let name = Self.modelDownloadName(name, mime: response.mimeType, makerLab: Self.isMakerLab(download.webView?.url ?? currentURL)) {
             guard response.expectedContentLength <= MakerWorldLinkPolicy.maximumBytes else {
                 transferError = MakerWorldLinkError.tooLarge.localizedDescription; completionHandler(nil); return
             }
             do {
                 let folder = FileManager.default.temporaryDirectory.appendingPathComponent("MakerDock-WebDownloads").appendingPathComponent(UUID().uuidString)
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-                let file = folder.appendingPathComponent(try MakerWorldLinkPolicy.validateName(name))
+                let stem = (name as NSString).deletingPathExtension
+                let safe = (try? MakerWorldLinkPolicy.validateName(stem + ".3mf")) ?? "MakerLab.3mf"
+                let file = folder.appendingPathComponent((safe as NSString).deletingPathExtension + "." + (name as NSString).pathExtension)
                 automaticDownloads.insert(key); downloadDestinations[key] = file
                 downloadFresh[key] = freshDownload || !preferStored; freshDownload = false
                 transferCount += 1; transferError = nil; transferMessage = L("선택한 프로필을 보관하고 있습니다…")
@@ -479,15 +507,39 @@ final class MakerWorldBrowser: NSObject, ObservableObject, WKNavigationDelegate,
         downloadObservers.removeValue(forKey: key)
         let automatic = automaticDownloads.remove(key) != nil
         guard let file = downloadDestinations.removeValue(forKey: key) else { return }
-        if file.pathExtension.lowercased() == "3mf", let model {
+        if automatic, let model {
             Task {
                 defer {
                     if automatic { transferCount -= 1; try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
                 }
                 do {
-                    lastItemID = try await model.importSavedBrowserFile(file, page: page, freshCopy: fresh)
+                    let converted = try await Task.detached(priority: .userInitiated) {
+                        let handle = try FileHandle(forReadingFrom: file)
+                        defer { try? handle.close() }
+                        if try handle.read(upToCount: 4) == Data([0x50, 0x4b, 3, 4]) { return file }
+                        let mesh = try PrintMesh.stl(file)
+                        let target = file.deletingLastPathComponent().appendingPathComponent("Converted", isDirectory: true)
+                        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+                        let output = target.appendingPathComponent(file.deletingPathExtension().lastPathComponent + ".3mf")
+                        try PrintMesh.write([mesh], title: mesh.name, to: output)
+                        return output
+                    }.value
+                    lastItemID = try await model.importSavedBrowserFile(converted, page: page, freshCopy: fresh)
+                    if converted != file, let item = model.items.first(where: { $0.id == lastItemID }) {
+                        let folder = try model.workingCopy(for: item).deletingLastPathComponent()
+                        let original = folder.appendingPathComponent(file.deletingPathExtension().lastPathComponent + ".stl")
+                        if !FileManager.default.fileExists(atPath: original.path) { try FileManager.default.copyItem(at: file, to: original) }
+                    }
                     transferMessage = L("browser.saved")
-                } catch { transferError = error.localizedDescription }
+                } catch {
+                    transferError = error.localizedDescription
+                    let panel = NSSavePanel()
+                    panel.nameFieldStringValue = file.lastPathComponent
+                    if panel.runModal() == .OK, let destination = panel.url {
+                        do { try FileManager.default.copyItem(at: file, to: destination) }
+                        catch { transferError = error.localizedDescription }
+                    }
+                }
             }
         } else {
             if automatic { transferCount -= 1; try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }

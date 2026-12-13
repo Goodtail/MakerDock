@@ -77,3 +77,18 @@ struct BrowserImportResult {
     let usedLibrary: Bool
     let openedStudio: Bool
 }
+
+extension MakerWorldBrowserPolicy {
+    static func chromeLink(_ url: URL) throws -> URL {
+        guard ["makerdock", "makerdock-dev"].contains(url.scheme), url.host == "chrome",
+              var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { throw MakerWorldLinkError.invalidLink }
+        parts.host = "open"
+        guard let link = parts.url else { throw MakerWorldLinkError.invalidLink }
+        let parsed = try MakerWorldLinkPolicy.parse(link)
+        guard parsed.openStudio, let page = parsed.provenance?.pageURL, isMakerWorld(URL(string: page)),
+              ["makerworld.com", "www.makerworld.com", "public-cdn.bblmw.com", "makerworld.bblmw.com"].contains(parsed.downloadURL.host?.lowercased()) else {
+            throw MakerWorldLinkError.untrustedHost
+        }
+        return link
+    }
+}

@@ -526,3 +526,16 @@ extension LibraryRepositoryTests {
         XCTAssertThrowsError(try PrintMesh.read(bad))
     }
 }
+
+extension LibraryRepositoryTests {
+    func testSTLTo3MF() throws {
+        let file = temp.appendingPathComponent("Test.stl")
+        try "solid a\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid a".write(to: file, atomically: true, encoding: .utf8)
+        let mesh = try PrintMesh.stl(file)
+        let target = temp.appendingPathComponent("test.3mf")
+        try PrintMesh.write([mesh], title: "A & B", to: target)
+        XCTAssertEqual(try PrintMesh.read(target).first?.indices, [0,1,2])
+        XCTAssertEqual(try ThreeMFReader(url: target).parse().metadata["title"], "A & B")
+        XCTAssertThrowsError(try PrintMesh.write([mesh], title: "other", to: target))
+    }
+}
