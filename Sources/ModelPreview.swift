@@ -69,7 +69,7 @@ struct MeshScene: NSViewRepresentable {
     func updateNSView(_ view: SCNView, context: Context) {
         for node in view.scene?.rootNode.childNodes ?? [] {
             guard let name = node.name, let index = Int(name) else { continue }
-            node.geometry?.firstMaterial?.diffuse.contents = selected == index ? NSColor.systemOrange :
+            node.geometry?.firstMaterial?.diffuse.contents = selected == index ? NSColor.systemBlue :
                 NSColor(calibratedHue: CGFloat((index * 37 + 58) % 100) / 100, saturation: 0.56, brightness: 0.9, alpha: 1)
         }
     }

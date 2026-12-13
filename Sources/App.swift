@@ -26,6 +26,7 @@ struct PlateShelfApp: App {
                 Button(L("settings")) { model.openSettings(.general) }.keyboardShortcut(",")
             }
             CommandGroup(replacing: .newItem) {
+                Button(L("chat.new")) { model.newChat() }.keyboardShortcut("n", modifiers: [.command, .shift])
                 Button(L("import.files")) { model.chooseFiles() }.keyboardShortcut("o")
                 Button(L("import.folder")) { model.chooseFolder() }.keyboardShortcut("o", modifiers: [.command, .shift])
             }
@@ -34,11 +35,12 @@ struct PlateShelfApp: App {
                     if model.selectionMode { Task { _ = await model.applyBatch(.trash, ids: Set(model.selectedItems.map(\.id))) } }
                     else if let item = model.selected { Task { await model.trash(item) } }
                 }.keyboardShortcut(.delete, modifiers: .command)
-                    .disabled(model.isWorking || model.filter.isBrowser || (model.selectionMode ? model.selectedItems.isEmpty : model.selected == nil) || model.filter == .trash || model.filter == .queue)
+                    .disabled(model.isWorking || model.filter.isBrowser || (model.selectionMode ? model.selectedItems.isEmpty : model.selected == nil) || model.filter == .trash || model.filter == .queue || model.filter == .workshop)
             }
             CommandGroup(after: .toolbar) {
                 Button(L("refresh")) {
-                    if model.filter.isBrowser { model.browserReloadRequest += 1 }
+                    if model.filter == .workshop { model.refreshChats() }
+                    else if model.filter.isBrowser { model.browserReloadRequest += 1 }
                     else { Task { await model.refresh() } }
                 }.keyboardShortcut("r")
             }

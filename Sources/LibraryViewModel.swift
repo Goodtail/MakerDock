@@ -39,12 +39,13 @@ struct ShelfPreferences: Codable {
     }
 }
 enum ShelfFilter: Hashable {
-    case makerWorld, makerWorldCollections, queue, all, favorites, printed, unprinted, duplicates, uncategorized, trash, category(String), tag(String)
+    case makerWorld, makerWorldCollections, workshop, queue, all, favorites, printed, unprinted, duplicates, uncategorized, trash, category(String), tag(String)
     var isBrowser: Bool { self == .makerWorld || self == .makerWorldCollections }
     var title: String {
         switch self {
         case .makerWorldCollections: return L("browser.myCollections")
         case .makerWorld: return "MakerWorld"
+        case .workshop: return L("workshop.title")
         case .queue: return L("queue.title")
         case .all: return L("library.title")
         case .favorites: return L("filter.favorites")
@@ -114,6 +115,8 @@ final class LibraryViewModel: ObservableObject {
     @Published var errorMessage: String?
     @Published var statusMessage = ""
     @Published var workshop: WorkshopProject?
+    @Published var chats: [WorkshopEntry] = []
+    var chatRefresh: Task<Void, Never>?
     @Published var groupVersions = true
     @Published var preferences = ShelfPreferences()
     @Published var showSettings = false
@@ -222,7 +225,7 @@ final class LibraryViewModel: ObservableObject {
         (filter == .trash ? trashedItems : items).filter { item in
             let matches: Bool
             switch filter {
-            case .all, .makerWorld, .makerWorldCollections, .trash: matches = true
+            case .all, .makerWorld, .makerWorldCollections, .workshop, .trash: matches = true
             case .queue: matches = printQueue.contains { $0.id == item.id }
             case .uncategorized: matches = item.categoryID == nil
             case .category(let id): matches = item.categoryID == id
@@ -539,6 +542,7 @@ final class LibraryViewModel: ObservableObject {
     }
     func selectFilter(_ selection: ShelfFilter) {
         switch selection {
+        case .workshop: resumeWorkshop()
         case .makerWorld, .makerWorldCollections:
             let returning = filter != selection
             browserRequest = BrowserLocation(url: MakerWorldBrowserPolicy.home,

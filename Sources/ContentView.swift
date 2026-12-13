@@ -15,7 +15,11 @@ struct ContentView: View {
             WorkspaceNavigation(model: model)
                 .navigationSplitViewColumnWidth(min: Design.sidebar, ideal: Design.sidebar, max: 280)
         } detail: {
-            if model.filter.isBrowser {
+            if model.filter == .workshop {
+                if let project = model.workshop {
+                    Workshop(model: model, project: project).id(project.id)
+                } else { ProgressView() }
+            } else if model.filter.isBrowser {
                 MakerWorldWorkspaceView(model: model, workspace: browser)
             } else if model.filter == .queue {
                 PrintQueueView(model: model)
@@ -42,7 +46,7 @@ struct ContentView: View {
             try? await Task.sleep(nanoseconds: 4_000_000_000)
             if !Task.isCancelled { statusVisible = false }
         }
-        .sheet(item: $model.workshop) { Workshop(model: model, project: $0) }
+        .task(id: model.preferences.projectsPath) { model.refreshChats() }
         .sheet(isPresented: $model.showSettings) { SettingsView(model: model) }
         .sheet(item: $model.categoryEditor) { request in CategoryEditorSheet(model: model, request: request) }
         .sheet(item: $model.fusionSelection) { selection in FusionSelectionSheet(model: model, selection: selection) }
@@ -230,7 +234,7 @@ struct ContentView: View {
             Button(L("finder.reveal")) { model.reveal(item) }
         } else {
         Button(L("mesh.preview")) { preview = item }
-        Button(L("workshop.title")) { model.workshop = WorkshopProject(source: item) }
+        Button(L("workshop.title")) { model.openWorkshop(item) }
         CategoryMenu(model: model, item: item)
         Divider()
         Button(model.isQueued(item) ? L("queue.show") : L("queue.add")) {

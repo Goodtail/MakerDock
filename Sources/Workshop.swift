@@ -5,16 +5,25 @@ import UniformTypeIdentifiers
 struct WorkshopProject: Identifiable {
     let id = UUID()
     let source: ShelfItem?
+    var directory: URL?
+    var separate = false
 }
 
 struct Workshop: View {
     @ObservedObject var model: LibraryViewModel
     let project: WorkshopProject
     @StateObject private var client = WorkshopClient()
-    @Environment(\.dismiss) private var dismiss
     @State private var title = ""
     @State private var directory: URL?
-    @State private var recent: [URL] = []
+    @State private var modeling = false
+    @State private var answering = false
+    @State private var dirty = false
+    @State private var readOnly = false
+    @State private var autosave: Task<Void, Never>?
+    @State private var interrupted = false
+    @State private var ready = false
+    @State private var lastSaved: WorkshopSession?
+    @FocusState private var composing: Bool
     @State private var turns: [WorkshopTurn] = []
     @State private var original: [PrintMesh] = []
     @State private var preview: [PrintMesh] = []
@@ -34,7 +43,7 @@ struct Workshop: View {
     @State private var issue: String?
     @State private var renderTask: Task<Void, Never>?
     @State private var rendering = false
-    private var locked: Bool { saving || loading || client.busy }
+    private var locked: Bool { saving || loading || answering || readOnly }
     private var selectionText: String? {
         guard let selected, preview.indices.contains(selected) else { return nil }
         let part = preview[selected], b = part.bounds
@@ -42,49 +51,68 @@ struct Workshop: View {
     }
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                Label(L("workshop.title"), systemImage: "cube.transparent").font(.title3.bold())
-                TextField(L("workshop.name"), text: $title).textFieldStyle(.plain).padding(.horizontal, 12).frame(height: 32).background(Design.preview, in: RoundedRectangle(cornerRadius: 9))
-                    .disabled(directory != nil || project.source != nil || locked)
-                if project.source == nil, directory == nil, !recent.isEmpty {
-                    Menu(L("workshop.reopen")) {
-                        ForEach(recent, id: \.self) { folder in
-                            Button(folder.lastPathComponent.components(separatedBy: " ◆ ").first ?? folder.lastPathComponent) {
-                                do {
-                                    let path = try LibraryViewModel.child("Workshop", under: folder)
-                                    try loadConversation(path)
-                                    title = folder.lastPathComponent.components(separatedBy: " ◆ ").first ?? "Model"
-                                    directory = path
-                                } catch { issue = error.localizedDescription }
-                            }
-                        }
-                    }.fixedSize()
-                }
-                if let directory {
-                    Button { NSWorkspace.shared.open(directory) } label: { Image(systemName: "folder") }
-                }
-                if client.signedIn { Label("Codex", systemImage: "checkmark.circle").foregroundStyle(.secondary) }
-                else { Button(L("workshop.login")) { Task { await client.check(login: true) } }.disabled(client.busy) }
-                Button(L("done")) { dismiss() }.keyboardShortcut(.cancelAction).disabled(saving)
-            }.padding(.horizontal, 20).padding(.vertical, 13)
-            Divider()
-            HStack(spacing: 0) {
-                geometry.padding(18).frame(maxWidth: .infinity, maxHeight: .infinity)
-                Divider()
-                chat.padding(18).frame(width: 356).background(Design.sidebarSurface)
+            header
+            GeometryReader { proxy in
+                let split = proxy.size.width >= 900
+                HStack(spacing: 0) {
+                    if !modeling || split {
+                        chat.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                    if modeling {
+                        if split { Divider() }
+                        geometry.padding(18).frame(width: split ? max(498, proxy.size.width * 0.48) : proxy.size.width)
+                            .frame(maxHeight: .infinity).background(Design.sidebarSurface)
+                    }
+                }.frame(width: proxy.size.width, height: proxy.size.height)
             }
             if let error = issue ?? client.error {
                 HStack {
-                    Text(error).lineLimit(3).foregroundStyle(.orange).textSelection(.enabled)
+                    Image(systemName: "exclamationmark.circle")
+                    Text(error).lineLimit(3).textSelection(.enabled)
                     Spacer()
-                    Button { issue = nil; client.error = nil } label: { Image(systemName: "xmark") }
-                }.padding(12)
+                    WorkspaceIcon(symbol: "xmark", hint: L("done")) { issue = nil; client.error = nil }
+                }.foregroundStyle(Design.warning).padding(.horizontal, 18).padding(.bottom, 8)
             }
-        }.frame(width: 926, height: 642).background(Design.canvas).foregroundStyle(Design.ink)
+        }.background(Design.canvas).foregroundStyle(Design.ink)
             .task { await prepare() }
-            .onChange(of: settings) { _ in savedURL = nil }
-            .onChange(of: draft) { _ in render() }
-            .onDisappear { client.cancel(); renderTask?.cancel() }
+            .onChange(of: settings) { _ in savedURL = nil; changed() }
+            .onChange(of: draft) { _ in if !loading { render() }; changed() }
+            .onChange(of: editing) { _ in changed() }
+            .onChange(of: message) { _ in changed() }
+            .onChange(of: title) { _ in changed() }
+            .onChange(of: image) { _ in changed() }
+            .onChange(of: search) { _ in changed() }
+            .onChange(of: selected) { _ in changed() }
+            .onChange(of: modeling) { _ in changed() }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in flush() }
+            .onDisappear {
+                flush()
+                ready = false
+                client.cancel()
+                renderTask?.cancel()
+            }
+    }
+
+    private var header: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "cube.transparent").font(.system(size: 18, weight: .medium)).foregroundStyle(Design.accent)
+            TextField(L("chat.new"), text: $title).textFieldStyle(.plain)
+                .font(.system(size: 16, weight: .semibold)).help(L("chat.name")).disabled(locked)
+            if let directory {
+                if !dirty && !answering && !readOnly && !loading {
+                    Image(systemName: "checkmark.circle").foregroundStyle(Design.secondary)
+                        .help(L("chat.saved")).accessibilityLabel(L("chat.saved"))
+                }
+                WorkspaceIcon(symbol: "folder", hint: L("chat.open")) { NSWorkspace.shared.open(directory) }
+            }
+            if !client.signedIn && !client.busy && !readOnly {
+                Button(L("workshop.login")) { Task { await client.check(login: true) } }
+                    .buttonStyle(WorkspaceButton(kind: .outline))
+            }
+            Button { modeling.toggle() } label: {
+                Label(L(modeling ? "chat.hide" : "chat.model"), systemImage: modeling ? "sidebar.right" : "cube")
+            }.buttonStyle(WorkspaceButton(kind: modeling ? .selected : .outline)).disabled(readOnly)
+        }.padding(.horizontal, 22).padding(.vertical, 15)
     }
 
     private var geometry: some View {
@@ -163,6 +191,7 @@ struct Workshop: View {
         Button {
             message = L(prompt)
             search = online
+            composing = true
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: symbol).foregroundStyle(Design.secondary).frame(width: 18)
@@ -173,122 +202,233 @@ struct Workshop: View {
         }.buttonStyle(WorkspaceButton(kind: .outline, height: 40)).disabled(saving || loading)
     }
 
+    private var welcome: some View {
+        VStack(spacing: 20) {
+            Image(systemName: "cube.transparent").font(.system(size: 42, weight: .light)).foregroundStyle(Design.accent)
+            Text(L("chat.welcome")).font(.system(size: modeling ? 24 : 32, weight: .semibold)).tracking(-0.8)
+        }.padding(.bottom, 12)
+    }
+
     private var chat: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label(L("desk.chat"), systemImage: "bubble.left.and.text.bubble.right").font(Design.heading)
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 14) {
-                        if turns.isEmpty {
-                            VStack(alignment: .leading, spacing: 9) {
-                                Image(systemName: "cube.transparent").font(.system(size: 32, weight: .light)).foregroundStyle(Design.accent)
-                                Text(L("desk.newchat")).font(.system(size: 22, weight: .semibold)).tracking(-0.5).padding(.bottom, 9)
-                                suggestion("desk.tray", symbol: "tray", prompt: "desk.trayPrompt", online: false)
-                                suggestion("desk.models", symbol: "globe", prompt: "desk.modelPrompt", online: true)
-                            }.padding(.top, 46)
-                        }
-                        ForEach(turns) { turn in
-                            VStack(alignment: .leading, spacing: 7) {
-                                if let selection = turn.selection { Text(selection).font(.caption).foregroundStyle(.secondary) }
-                                if turn.image != nil { Image(systemName: "photo") }
-                                Text(turn.question).textSelection(.enabled).padding(12)
-                                    .background(Design.selection, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                                    .frame(maxWidth: .infinity, alignment: .trailing).padding(.leading, 24).padding(.bottom, 7)
-                                Text(turn.reply.message).lineSpacing(3).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                                ForEach(turn.reply.candidates ?? [], id: \.url) { result in
-                                    if let page = result.page {
-                                        Button { dismiss(); model.showMakerWorld(page) } label: {
-                                            Label(result.title, systemImage: "arrow.up.right").lineLimit(2)
-                                        }.buttonStyle(.link)
-                                    }
-                                }
-                                if let proposal = turn.reply.settings, !editing, settings != nil {
-                                    Button(L("workshop.apply") + " · " + String(format: "%.2f mm · %d · %d%%", proposal.layer, proposal.walls, proposal.infill)) { settings = proposal }.disabled(locked)
-                                }
-                                if let shape = turn.reply.shape {
-                                    Button(L("workshop.apply") + " · " + meshDimensions(shape.dimensions)) { apply(shape) }
-                                        .disabled(locked)
-                                }
-                            }.id(turn.id)
-                        }
-                    }.frame(maxWidth: .infinity, alignment: .leading).padding(4)
-                }.onChange(of: turns.count) { _ in if let id = turns.last?.id { proxy.scrollTo(id, anchor: .bottom) } }
+        VStack(spacing: 14) {
+            if turns.isEmpty && !answering {
+                Spacer()
+                welcome
+            } else {
+                transcript
             }
+            composer
+            if turns.isEmpty && !answering {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { suggestions }.fixedSize()
+                    VStack(spacing: 7) { suggestions }
+                }
+                Spacer()
+            }
+            Text(L("workshop.privacy")).font(.caption).foregroundStyle(Design.secondary)
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+        }.padding(.horizontal, 24).padding(.bottom, 18).frame(maxWidth: 790)
+    }
+
+    @ViewBuilder private var suggestions: some View {
+        suggestion("desk.tray", symbol: "tray", prompt: "desk.trayPrompt", online: false)
+        suggestion("desk.models", symbol: "globe", prompt: "desk.modelPrompt", online: true)
+    }
+
+    private var transcript: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 28) {
+                    ForEach(turns) { turn in
+                        VStack(alignment: .leading, spacing: 7) {
+                            if let selection = turn.selection { Text(selection).font(.caption).foregroundStyle(.secondary) }
+                            if let url = WorkshopSession.image(turn.image, in: directory) {
+                                ModelImage(url: url).frame(width: 144, height: 108).frame(maxWidth: .infinity, alignment: .trailing)
+                            }
+                            Text(turn.question).textSelection(.enabled).padding(12)
+                                .background(Design.selection, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .frame(maxWidth: .infinity, alignment: .trailing).padding(.leading, 24).padding(.bottom, 7)
+                            Label("MakerDock", systemImage: "cube.transparent").font(.system(size: 13, weight: .semibold)).foregroundStyle(Design.accent)
+                            Text(turn.reply.message).lineSpacing(4).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                            ForEach(turn.reply.candidates ?? [], id: \.url) { result in
+                                if let page = result.page {
+                                    Button { model.showMakerWorld(page) } label: {
+                                        Label(result.title, systemImage: "arrow.up.right").lineLimit(2)
+                                    }.buttonStyle(.link)
+                                }
+                            }
+                            if let proposal = turn.reply.settings, !editing, settings != nil {
+                                Button(L("workshop.apply") + " · " + String(format: "%.2f mm · %d · %d%%", proposal.layer, proposal.walls, proposal.infill)) { modeling = true; settings = proposal }.disabled(locked)
+                            }
+                            if let shape = turn.reply.shape {
+                                Button { modeling = true; apply(shape) } label: {
+                                    Label(L("workshop.apply") + " · " + meshDimensions(shape.dimensions), systemImage: "cube")
+                                }.buttonStyle(WorkspaceButton(kind: .accent)).disabled(locked)
+                            }
+                        }.id(turn.id)
+                    }
+                    if answering {
+                        Text(message).padding(12).background(Design.selection, in: RoundedRectangle(cornerRadius: 16))
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                        HStack { ProgressView().controlSize(.small); Text(L("chat.wait")).foregroundStyle(Design.secondary) }
+                    }
+                    Color.clear.frame(height: 1).id("end")
+                }.font(.system(size: 15)).padding(.horizontal, 8).padding(.top, 24)
+            }
+            .onAppear { proxy.scrollTo("end", anchor: .bottom) }
+            .onChange(of: answering) { _ in proxy.scrollTo("end", anchor: .bottom) }
+            .onChange(of: turns.count) { _ in proxy.scrollTo("end", anchor: .bottom) }
+        }
+    }
+
+    private var composer: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if interrupted { Text(L("chat.recovered")).font(.caption).foregroundStyle(Design.warning) }
             if let selectionText { Label(selectionText, systemImage: "scope").lineLimit(1).font(.caption) }
             if let image {
                 HStack {
-                    Label(image.lastPathComponent, systemImage: "photo").lineLimit(1)
+                    ModelImage(url: image).frame(width: 72, height: 56)
                     Button { self.image = nil } label: { Image(systemName: "xmark") }
                 }
             }
             VStack(alignment: .leading) {
-                TextField(L("workshop.prompt"), text: $message, axis: .vertical)
-                    .lineLimit(2...5).textFieldStyle(.plain).disabled(locked)
+                TextField(L("workshop.prompt"), text: answering ? .constant("") : $message, axis: .vertical)
+                    .font(.system(size: 15)).lineLimit(2...5).textFieldStyle(.plain).disabled(locked)
+                    .focused($composing).padding(.horizontal, 6).padding(.top, 5)
+                    .onSubmit { if canSend { Task { await send() } } }
                 HStack {
                     WorkspaceIcon(symbol: "paperclip", hint: L("desk.attach")) { attach() }.disabled(locked)
                     Button { search.toggle() } label: { Label("MakerWorld", systemImage: "globe") }
                         .buttonStyle(WorkspaceButton(kind: search ? .accent : .outline, height: 28))
                         .accessibilityAddTraits(search ? .isSelected : []).disabled(locked)
                     Spacer()
-                    if client.busy {
-                        ProgressView().controlSize(.small)
-                        Button { client.cancel() } label: { Image(systemName: "stop.fill") }
+                    if answering {
+                        WorkspaceIcon(symbol: "stop.fill", hint: L("chat.stop")) { client.cancel() }
                     } else {
                         Button { Task { await send() } } label: { Image(systemName: "arrow.up").frame(width: 18) }
                             .buttonStyle(WorkspaceButton(kind: .primary, height: 32, inset: 7)).keyboardShortcut(.return, modifiers: .command)
-                            .disabled(locked || !client.signedIn || message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            .disabled(!canSend).help(L("chat.send") + " (⌘↩)").accessibilityLabel(L("chat.send"))
                     }
                 }
             }.padding(12).background(Design.canvas, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Design.divider))
-            Text(L("workshop.privacy")).font(.caption).foregroundStyle(Design.secondary).fixedSize(horizontal: false, vertical: true)
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(composing ? Design.accent.opacity(0.75) : Design.divider))
+                .shadow(color: .black.opacity(0.07), radius: 10, y: 4)
         }
+    }
+
+    private var canSend: Bool {
+        !locked && client.signedIn && !client.busy && !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private func prepare() async {
         title = project.source?.title ?? ""
-        if let item = project.source {
-            do {
-                let folder = try projectFolder()
-                try loadConversation(folder)
+        directory = project.directory
+        editing = project.source == nil
+        modeling = project.source != nil
+        do {
+            if directory == nil, !project.separate, let source = project.source {
+                let candidate = model.workshopRoot.appendingPathComponent(source.projectFolder).appendingPathComponent("Workshop")
+                if FileManager.default.fileExists(atPath: candidate.path) {
+                    directory = try projectFolder()
+                }
+            }
+            var session: WorkshopSession?
+            if let directory {
+                session = try WorkshopSession.load(at: directory)
+                if let record = session {
+                    turns = record.turns
+                    title = record.automaticTitle == true ? "" : record.title
+                    message = record.composer
+                    image = WorkshopSession.image(record.attachment, in: directory)
+                    interrupted = record.interrupted
+                    search = record.search
+                    if record.sourceID != nil && project.source == nil { throw ShelfError.message(L("chat.unavailable")) }
+                    if record.sourceID == nil || record.sourceID == project.source?.id {
+                        if FileManager.default.fileExists(atPath: directory.appendingPathComponent(WorkshopSession.filename).path) {
+                            modeling = record.modeling
+                            editing = record.editing
+                            draft = record.draft
+                            target = record.target
+                        }
+                    } else { throw ShelfError.message(L("chat.unavailable")) }
+                }
+            }
+            if let item = project.source {
                 let url = model.fileURL(item)
                 baseline = await Task.detached { try? ProcessValues.read(url) }.value
-                settings = baseline
+                settings = session?.settings ?? baseline
                 original = try await Task.detached { try PrintMesh.read(url) }.value
-                preview = original
-            } catch { issue = error.localizedDescription }
-        } else {
-            let root = model.preferences.projectsPath.isEmpty ? model.rootURL.appendingPathComponent("Projects") : URL(fileURLWithPath: model.preferences.projectsPath)
-            recent = await Task.detached {
-                let folders = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isSymbolicLinkKey], options: .skipsHiddenFiles)) ?? []
-                return folders.filter {
-                    $0.lastPathComponent.contains(" ◆ ") && (try? $0.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == false &&
-                    FileManager.default.fileExists(atPath: $0.appendingPathComponent("Workshop/Conversation.json").path)
-                }.sorted { $0.lastPathComponent < $1.lastPathComponent }
-            }.value
-            editing = true
-            preview = (try? draft.render([], selection: nil)) ?? []
-        }
+            }
+            guard !Task.isCancelled else { return }
+            if editing {
+                let shape = draft, data = original, part = target
+                preview = (try? await Task.detached { try shape.render(data, selection: part) }.value) ?? []
+                if preview.isEmpty { issue = L("workshop.invalid") }
+            } else { preview = original }
+            if let index = session?.selected, preview.indices.contains(index) { selected = index }
+        } catch { readOnly = true; modeling = false; issue = error.localizedDescription }
+        guard !Task.isCancelled else { return }
+        lastSaved = snapshot()
+        ready = true
         loading = false
-        await client.check()
-    }
-
-    private func loadConversation(_ folder: URL) throws {
-        let file = folder.appendingPathComponent("Conversation.json")
-        guard FileManager.default.fileExists(atPath: file.path) else { return }
-        let flags = try file.resourceValues(forKeys: [.isSymbolicLinkKey, .isRegularFileKey, .fileSizeKey])
-        guard flags.isRegularFile == true, flags.isSymbolicLink == false, (flags.fileSize ?? Int.max) < 16_000_000 else { throw CocoaError(.fileReadUnknown) }
-        turns = try JSONDecoder().decode([WorkshopTurn].self, from: Data(contentsOf: file))
+        if !readOnly { await client.check() }
     }
 
     private func projectFolder() throws -> URL {
         if let directory { return directory }
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { throw ShelfError.message(L("workshop.name")) }
-        let item = project.source ?? ShelfItem(id: project.id.uuidString, title: trimmed, filename: "", filePath: "")
+        let name = trimmed.isEmpty ? snapshot().title : trimmed
+        let item = (!project.separate ? project.source : nil) ?? ShelfItem(id: project.id.uuidString, title: name, filename: "", filePath: "")
         let folder = try LibraryViewModel.child("Workshop", under: model.projectDirectory(item))
         directory = folder
         return folder
+    }
+
+    private func changed() {
+        guard ready, !loading, !readOnly else { return }
+        guard !snapshot().matchesDraft(lastSaved) else { dirty = false; return }
+        dirty = true
+        autosave?.cancel()
+        autosave = Task {
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            if !Task.isCancelled { flush() }
+        }
+    }
+
+    private func flush() {
+        autosave?.cancel()
+        guard dirty, ready, !readOnly else { return }
+        do { try persist() }
+        catch { model.errorMessage = error.localizedDescription }
+    }
+
+    private func snapshot() -> WorkshopSession {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let first = (turns.first?.question ?? message).trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = trimmed.isEmpty ? (first.isEmpty ? L("chat.new") : String(first.prefix(48))) : trimmed
+        return WorkshopSession(title: name, sourceID: project.source?.id, turns: turns,
+                                     composer: message, interrupted: answering || interrupted, search: search,
+                                     draft: draft, editing: editing, target: target, selected: selected,
+                                     settings: settings, modeling: modeling, attachment: image?.lastPathComponent, automaticTitle: trimmed.isEmpty)
+    }
+
+    private func persist() throws {
+        guard !readOnly else { throw CocoaError(.fileWriteNoPermission) }
+        let folder = try projectFolder()
+        if let file = image, WorkshopSession.image(file.lastPathComponent, in: folder)?.path != file.path {
+            guard (try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? Int.max) <= 12_000_000 else {
+                throw CocoaError(.fileReadTooLarge)
+            }
+            let images = try LibraryViewModel.child("Images", under: folder)
+            let url = images.appendingPathComponent(UUID().uuidString + "." + file.pathExtension)
+            try FileManager.default.copyItem(at: file, to: url)
+            image = url
+        }
+        let record = snapshot()
+        try record.write(to: folder)
+        lastSaved = record
+        dirty = false
+        model.rememberChat(project, folder: folder, session: record)
     }
 
     private func resize() {
@@ -337,17 +477,16 @@ struct Workshop: View {
     }
 
     private func send() async {
+        guard canSend else { return }
+        answering = true
+        interrupted = false
         do {
-            let folder = try projectFolder()
-            issue = nil
-            var copy: URL?
-            if let image {
-                guard (try image.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? Int.max) <= 12_000_000 else { throw CocoaError(.fileReadTooLarge) }
-                let images = try LibraryViewModel.child("Images", under: folder)
-                let url = images.appendingPathComponent(UUID().uuidString + "." + image.pathExtension)
-                try FileManager.default.copyItem(at: image, to: url)
-                copy = url
+            if title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                title = String(message.trimmingCharacters(in: .whitespacesAndNewlines).prefix(48))
             }
+            try persist()
+            issue = nil
+            let copy = image
             let part = selectionText
             let printer = model.preferences.printerPreset
             let materials = project.source?.materials.joined(separator: ",") ?? ""
@@ -358,10 +497,16 @@ struct Workshop: View {
             let question = String(message.prefix(5000))
             let reply = try await client.ask(question, context: context, turns: turns, image: copy, search: search)
             let turn = WorkshopTurn(question: question, reply: reply, image: copy?.lastPathComponent, selection: part)
-            try JSONEncoder().encode(turns + [turn]).write(to: folder.appendingPathComponent("Conversation.json"), options: .atomic)
+            guard ready else { return }
             turns.append(turn)
-            message = ""; image = nil
-        } catch { issue = error.localizedDescription }
+            message = ""; image = nil; answering = false
+            dirty = true
+            try persist()
+        } catch {
+            answering = false
+            interrupted = true
+            issue = error.localizedDescription
+        }
     }
 
     private func save(open: Bool) async {
@@ -370,10 +515,11 @@ struct Workshop: View {
         defer { saving = false }
         do {
             issue = nil
+            try persist()
             if savedURL == nil {
                 let folder = try projectFolder()
                 let versions = try LibraryViewModel.child("Versions", under: folder)
-                let label = ShelfItem.cleanStem(title)
+                let label = ShelfItem.cleanStem(title.isEmpty ? L("workshop.title") : title)
                 var n = 1
                 var output = versions.appendingPathComponent("\(label) v\(n).3mf")
                 while FileManager.default.fileExists(atPath: output.path) {
@@ -403,6 +549,6 @@ struct Workshop: View {
         let address = MakerWorldBrowserPolicy.home.appendingPathComponent("my/models/publish")
         var parts = URLComponents(url: address, resolvingAgainstBaseURL: false)
         parts?.queryItems = [URLQueryItem(name: "type", value: "original")]
-        if let url = parts?.url { dismiss(); model.showMakerWorld(url) }
+        if let url = parts?.url { model.showMakerWorld(url) }
     }
 }

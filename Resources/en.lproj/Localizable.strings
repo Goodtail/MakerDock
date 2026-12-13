@@ -710,3 +710,20 @@
 "desk.models" = "Find on MakerWorld";
 "desk.modelPrompt" = "Suggest desk organizers on MakerWorld.";
 "desk.attach" = "Attach image";
+
+"chat.new" = "New chat";
+"chat.recent" = "Recent chats";
+"chat.find" = "Search chats";
+"chat.none" = "No saved chats";
+"chat.noresult" = "No matching chats";
+"chat.model" = "Edit model";
+"chat.hide" = "Back to chat";
+"chat.send" = "Send";
+"chat.wait" = "Thinking…";
+"chat.saved" = "Saved on this Mac";
+"chat.recovered" = "The last message was interrupted. Review it before resending.";
+"chat.unavailable" = "Source model missing. Only chat is available.";
+"chat.welcome" = "What would you like to make?";
+"chat.open" = "Open project folder";
+"chat.name" = "Rename";
+"chat.stop" = "Stop generating";

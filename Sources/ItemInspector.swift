@@ -96,7 +96,7 @@ struct ItemInspector: View {
                 Button { model.openInStudio(item) } label: {
                     Label(L("studio.open"), systemImage: "arrow.up.forward.app").frame(maxWidth: .infinity)
                 }.buttonStyle(WorkspaceButton(kind: .primary, height: 38))
-                Button { model.workshop = WorkshopProject(source: item) } label: {
+                Button { model.openWorkshop(item) } label: {
                     Image(systemName: "slider.horizontal.3").frame(width: 20)
                 }.buttonStyle(WorkspaceButton(kind: .outline, height: 38)).help(L("workshop.title")).accessibilityLabel(L("workshop.title"))
             }

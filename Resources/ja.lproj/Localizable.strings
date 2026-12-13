@@ -710,3 +710,20 @@
 "desk.models" = "MakerWorldで探す";
 "desk.modelPrompt" = "MakerWorldでデスク整理に使えるモデルを探して。";
 "desk.attach" = "画像を添付";
+
+"chat.new" = "新しいチャット";
+"chat.recent" = "最近のチャット";
+"chat.find" = "チャットを検索";
+"chat.none" = "保存したチャットはありません";
+"chat.noresult" = "該当するチャットはありません";
+"chat.model" = "モデル編集";
+"chat.hide" = "チャットに戻る";
+"chat.send" = "送信";
+"chat.wait" = "回答を作成中…";
+"chat.saved" = "このMacに保存済み";
+"chat.recovered" = "前回のメッセージは中断されました。確認してから再送してください。";
+"chat.unavailable" = "元のモデルが見つかりません。チャットのみ表示します。";
+"chat.welcome" = "何を作りましょうか？";
+"chat.open" = "プロジェクトフォルダを開く";
+"chat.name" = "名前を変更";
+"chat.stop" = "回答を停止";

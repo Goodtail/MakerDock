@@ -23,12 +23,12 @@ struct WorkspaceButton: ButtonStyle {
             let rounded = RoundedRectangle(cornerRadius: min(10, style.height / 3), style: .continuous)
             label.font(.system(size: 13, weight: primary ? .semibold : .medium))
                 .lineLimit(1)
-                .foregroundStyle(primary ? Design.canvas : style.kind == .accent ? Design.accent : Design.ink)
+                .foregroundStyle(primary ? Color.white : style.kind == .accent ? Design.accent : Design.ink)
                 .padding(.horizontal, style.inset).frame(height: style.height)
-                .background(primary ? Design.ink : style.kind == .selected ? Design.selection : Color.clear, in: rounded)
+                .background(primary ? Design.action : style.kind == .selected ? Design.selection : Color.clear, in: rounded)
                 .background(style.kind == .accent ? Design.accent.opacity(0.09) : .clear, in: rounded)
                 .overlay(rounded.strokeBorder(style.kind == .outline ? Design.divider : .clear))
-                .overlay(rounded.fill((primary ? Design.canvas : Design.ink).opacity(pressed ? 0.14 : hover && enabled ? 0.065 : 0)).allowsHitTesting(false))
+                .overlay(rounded.fill((primary ? Color.white : Design.ink).opacity(pressed ? 0.14 : hover && enabled ? 0.065 : 0)).allowsHitTesting(false))
                 .contentShape(rounded).opacity(enabled ? 1 : 0.42)
                 .scaleEffect(pressed && !reduce ? 0.985 : 1)
                 .animation(reduce ? nil : .easeOut(duration: 0.13), value: hover)
@@ -81,19 +81,16 @@ struct WorkspaceNavigation: View {
                 Text(AppIdentity.displayName).font(.system(size: 15, weight: .semibold)).tracking(-0.45).lineLimit(1).minimumScaleFactor(0.76)
                 Spacer(minLength: 2)
                 WorkspaceIcon(symbol: "arrow.clockwise", hint: L("refresh")) {
-                    if model.filter.isBrowser { model.browserReloadRequest += 1 }
+                    if model.filter == .workshop { model.refreshChats() }
+                    else if model.filter.isBrowser { model.browserReloadRequest += 1 }
                     else { Task { await model.refresh() } }
                 }.disabled(model.isWorking)
             }.padding(.leading, 4).padding(.bottom, 16)
-            Button { model.workshop = WorkshopProject(source: nil) } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "square.and.pencil").font(.system(size: 15)).frame(width: 18)
-                    Text(L("desk.new"))
-                    Spacer()
-                    Text("⇧⌘N").font(.system(size: 11)).opacity(0.7)
-                }
-            }.buttonStyle(WorkspaceButton(kind: .primary, height: 37))
-                .keyboardShortcut("n", modifiers: [.command,.shift])
+            row(.workshop, "cube.transparent")
+            if model.filter == .workshop {
+                WorkshopHistory(model: model)
+                Divider().padding(.vertical, 6)
+            }
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
                     heading(L("탐색"))
