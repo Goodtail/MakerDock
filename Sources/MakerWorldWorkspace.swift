@@ -218,7 +218,7 @@ struct MakerWorldWorkspaceView: View {
                     Button(L("browser.previousTab")) { workspace.step(-1) }.keyboardShortcut("[", modifiers: [.command, .shift])
                 } label: { Image(systemName: "chevron.down").frame(width: 24, height: 32) }
                     .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help(L("browser.tabMenu")).accessibilityLabel(L("browser.tabMenu"))
-            }.padding(.horizontal, Design.medium).background(Design.sidebarSurface)
+            }.padding(.horizontal, Design.medium).dockGlass().padding(.horizontal, 10).padding(.vertical, 5)
             Divider()
             if let tab = workspace.active {
                 MakerWorldView(model: model, browser: tab.browser).id(tab.id)

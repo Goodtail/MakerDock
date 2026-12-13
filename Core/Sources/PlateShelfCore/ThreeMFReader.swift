@@ -65,7 +65,7 @@ struct ThreeMFReader {
         }
     }
 
-    private func read(_ path: String, limit: Int) throws -> Data? {
+    func read(_ path: String, limit: Int) throws -> Data? {
         guard let entry = entries[path.lowercased()] else { return nil }
         guard entry.type == .file else { throw LibraryError.invalidArchive(path) }
         guard entry.uncompressedSize <= UInt64(limit) else { throw LibraryError.limitExceeded(path) }
