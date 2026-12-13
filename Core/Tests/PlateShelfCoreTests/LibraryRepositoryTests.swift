@@ -539,3 +539,27 @@ extension LibraryRepositoryTests {
         XCTAssertThrowsError(try PrintMesh.write([mesh], title: "other", to: target))
     }
 }
+
+extension LibraryRepositoryTests {
+    func testEditProcessCopyPreservesSourceAndRejectsSlices() throws {
+        let changes = ["Metadata/project_settings.config": Data(#"{"layer_height":"0.2","wall_loops":"2","sparse_infill_density":"15%","filament_type":["PLA"]}"#.utf8)]
+        let sliced = try fixture("sliced.3mf", changes: changes)
+        XCTAssertThrowsError(try ProcessValues.read(sliced))
+        let url = try fixture("project.3mf", changes: changes, removed: ["Metadata/plate_1.gcode","Metadata/slice_info.config"])
+        let before = try Data(contentsOf: url)
+        var values = try ProcessValues.read(url)
+        values.infill = 32
+        let output = temp.appendingPathComponent("variant.3mf")
+        try values.copy(url, to: output)
+        XCTAssertEqual(try ProcessValues.read(output).infill, 32)
+        XCTAssertEqual(try ThreeMFReader(url: output).parse().materials, ["PLA"])
+        XCTAssertEqual(try Data(contentsOf: url), before)
+    }
+
+    func testOfficialSampleMeshesWhenAvailable() throws {
+        let dir = URL(fileURLWithPath: "/Applications/BambuStudio.app/Contents/Resources/calib/pressure_advance")
+        guard FileManager.default.fileExists(atPath: dir.path) else { throw XCTSkip("No local sample models") }
+        let files = try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil).filter { $0.pathExtension == "3mf" }
+        for file in files { XCTAssertFalse(try PrintMesh.read(file).isEmpty) }
+    }
+}

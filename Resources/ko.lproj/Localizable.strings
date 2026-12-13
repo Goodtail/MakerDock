@@ -626,3 +626,53 @@
 "chrome.enable" = "Chrome 확장에서 MakerDock으로 열기 허용";
 
 "chrome.hint" = "사용하면 외부 앱과 웹사이트에서도 지원하는 MakerWorld 파일을 다운로드하고 Studio를 열 수 있습니다.";
+
+"workshop.title" = "3D 작업실";
+
+"workshop.name" = "프로젝트 이름을 입력하세요";
+
+"workshop.invalid" = "치수 또는 벽 두께를 확인하세요.";
+
+"workshop.select" = "원본에서 수정할 부품을 선택하세요.";
+
+"workshop.retry" = "Codex 응답을 확인하지 못했습니다. CLI 버전과 로그인을 확인하세요.";
+
+"workshop.install" = "최신 Codex CLI를 설치하세요.";
+
+"workshop.login" = "ChatGPT 로그인";
+
+"workshop.resize" = "치수 수정";
+
+"workshop.box" = "직육면체";
+
+"workshop.cylinder" = "원통";
+
+"workshop.tray" = "트레이";
+
+"workshop.wall" = "벽";
+
+"workshop.reset" = "원본 보기";
+
+"workshop.exportHint" = "형상만 새 3MF로 저장합니다. 색상과 출력 설정은 Studio에서 다시 지정하세요.";
+
+"workshop.save" = "새 버전 저장";
+
+"workshop.upload" = "파일과 업로드 화면 열기 · 게시 전 라이선스를 확인하세요";
+
+"workshop.privacy" = "보내면 질문과 최근 대화, 프로젝트명, 프린터·재료, 선택한 치수와 사진이 Codex에 전달됩니다. MakerWorld를 켜면 웹도 검색합니다.";
+
+"workshop.example" = "예를 들어 “가로 80, 세로 50, 높이 25mm, 벽 두께 2mm 트레이를 만들어줘”라고 입력해 보세요.";
+
+"workshop.apply" = "미리보기에 적용";
+
+"workshop.prompt" = "모델 검색, 수정, 출력 문제 질문";
+
+"workshop.layer" = "레이어";
+
+"workshop.walls" = "벽 수";
+
+"workshop.infill" = "채움";
+
+"workshop.processHint" = "전역 설정을 사본에 적용합니다. 출력 전에 Studio에서 부품별 덮어쓰기와 노즐 호환성을 확인하세요.";
+
+"workshop.reopen" = "대화 열기";

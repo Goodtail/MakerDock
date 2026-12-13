@@ -626,3 +626,53 @@
 "chrome.enable" = "允许 Chrome 扩展打开模型";
 
 "chrome.hint" = "开启后，其他应用和网站也可以请求下载支持的模型并打开 Studio。";
+
+"workshop.title" = "3D 工作室";
+
+"workshop.name" = "输入项目名称";
+
+"workshop.invalid" = "检查尺寸与壁厚。";
+
+"workshop.select" = "请在原模型中选择部件。";
+
+"workshop.retry" = "请检查 Codex CLI 版本和登录状态。";
+
+"workshop.install" = "请安装新版 Codex CLI。";
+
+"workshop.login" = "登录 ChatGPT";
+
+"workshop.resize" = "调整尺寸";
+
+"workshop.box" = "长方体";
+
+"workshop.cylinder" = "圆柱";
+
+"workshop.tray" = "托盘";
+
+"workshop.wall" = "壁厚";
+
+"workshop.reset" = "恢复原模型";
+
+"workshop.exportHint" = "仅将几何形状另存为 3MF。请在 Studio 中指定颜色和打印设置。";
+
+"workshop.save" = "保存新版本";
+
+"workshop.upload" = "打开文件及上传页面，发布前请检查许可。";
+
+"workshop.privacy" = "发送时将向 Codex 提供问题、最近对话、项目名、打印机、材料、尺寸和所选照片。开启 MakerWorld 可联网搜索。";
+
+"workshop.example" = "例如“制作一个 80 × 50 × 25 毫米、壁厚 2 毫米的托盘”。";
+
+"workshop.apply" = "应用到预览";
+
+"workshop.prompt" = "搜索、编辑或排查打印问题";
+
+"workshop.layer" = "层高";
+
+"workshop.walls" = "墙层数";
+
+"workshop.infill" = "填充";
+
+"workshop.processHint" = "将全局设置应用于副本。请在 Studio 中确认部件覆盖值及喷嘴兼容性。";
+
+"workshop.reopen" = "打开对话";

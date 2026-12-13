@@ -626,3 +626,53 @@
 "chrome.enable" = "Allow opening via the Chrome extension";
 
 "chrome.hint" = "When enabled, other apps and sites can also request supported MakerWorld downloads and launch Studio.";
+
+"workshop.title" = "3D Workshop";
+
+"workshop.name" = "Enter a project name";
+
+"workshop.invalid" = "Check dimensions and wall thickness.";
+
+"workshop.select" = "Select a part in the original model.";
+
+"workshop.retry" = "No usable response. Check Codex CLI and sign-in.";
+
+"workshop.install" = "Install a current Codex CLI.";
+
+"workshop.login" = "Sign in with ChatGPT";
+
+"workshop.resize" = "Resize part";
+
+"workshop.box" = "Box";
+
+"workshop.cylinder" = "Cylinder";
+
+"workshop.tray" = "Tray";
+
+"workshop.wall" = "Wall";
+
+"workshop.reset" = "Reset";
+
+"workshop.exportHint" = "New 3MF files contain geometry only. Set colors and print settings in Studio.";
+
+"workshop.save" = "Save version";
+
+"workshop.upload" = "Open file and upload form. Check the license before publishing.";
+
+"workshop.privacy" = "Sending shares your prompt, recent chat, project name, printer, materials, dimensions and selected photo with Codex. Enable MakerWorld for web search.";
+
+"workshop.example" = "Try “Make an 80 × 50 × 25 mm tray with 2 mm walls.”";
+
+"workshop.apply" = "Apply to preview";
+
+"workshop.prompt" = "Search, edit or troubleshoot";
+
+"workshop.layer" = "Layer";
+
+"workshop.walls" = "Walls";
+
+"workshop.infill" = "Infill";
+
+"workshop.processHint" = "Global settings apply to a copy. Verify part overrides and nozzle compatibility in Studio.";
+
+"workshop.reopen" = "Open conversation";

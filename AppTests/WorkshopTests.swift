@@ -1,0 +1,41 @@
+import XCTest
+import PlateShelfCore
+@testable import PlateShelf
+
+final class WorkshopTests: XCTestCase {
+    func testGeneratedShapesAreClosedAndRoundTrip() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for kind in [ShapeDraft.Kind.box, .cylinder, .tray] {
+            let draft = ShapeDraft(kind: kind)
+            let part = try XCTUnwrap(draft.render([], selection: nil).first)
+            var edges = Set<[UInt32]>()
+            for i in stride(from: 0, to: part.indices.count, by: 3) {
+                let face = Array(part.indices[i...i+2])
+                for j in 0...2 { XCTAssertTrue(edges.insert([face[j],face[(j+1)%3]]).inserted) }
+            }
+            for edge in edges { XCTAssertTrue(edges.contains(Array(edge.reversed()))) }
+            let url = folder.appendingPathComponent(kind.rawValue + ".3mf")
+            try PrintMesh.write([part], title: "Project", to: url)
+            let loaded = try XCTUnwrap(PrintMesh.read(url).first)
+            XCTAssertEqual(loaded.bounds.max - loaded.bounds.min, draft.dimensions)
+        }
+    }
+
+    func testPartResizeKeepsOtherPartsAndBase() throws {
+        let box = try ShapeDraft().render([], selection: nil)[0]
+        let resized = try ShapeDraft(kind: .resize, x: 80, y: 30, z: 12).render([box,box], selection: 1)
+        XCTAssertEqual(resized[0].vertices, box.vertices)
+        XCTAssertEqual(resized[1].bounds.min.z, box.bounds.min.z)
+        XCTAssertEqual(resized[1].bounds.max - resized[1].bounds.min, [80,30,12])
+        XCTAssertThrowsError(try ShapeDraft(kind: .resize).render([box], selection: 1))
+    }
+
+    func testReplyLimits() throws {
+        let reply = try WorkshopReply.parse(#"{"message":"Try these","candidates":[{"title":"bad","url":"file:///tmp/x"},{"title":"good","url":"https://makerworld.com/en/models/123-box"}]}"#)
+        XCTAssertEqual(reply.candidates?.count, 1)
+        XCTAssertThrowsError(try WorkshopReply.parse(#"{"message":"bad","shape":{"kind":"tray","x":10,"y":50,"z":10,"wall":6}}"#))
+        XCTAssertThrowsError(try WorkshopReply.parse(#"{"message":"bad","shape":{"kind":"script"}}"#))
+    }
+}
