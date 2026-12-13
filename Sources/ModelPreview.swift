@@ -124,6 +124,8 @@ private final class FittedSceneView: SCNView {
 struct MeshScene: NSViewRepresentable {
     let parts: [PrintMesh]
     @Binding var selected: Int?
+    var hinge: SIMD3<Float>?
+    var angle: Float = 0
     func makeNSView(context: Context) -> SCNView {
         let view = FittedSceneView()
         view.allowsCameraControl = true
@@ -138,7 +140,14 @@ struct MeshScene: NSViewRepresentable {
         return view
     }
     func updateNSView(_ view: SCNView, context: Context) {
-        if let scene = view.scene { MeshDisplay.color(scene, selected: selected) }
+        guard let scene = view.scene else { return }
+        MeshDisplay.color(scene, selected: selected)
+        if let hinge, let lid = scene.rootNode.childNode(withName: "1", recursively: false) {
+            let pivot = SIMD3<Float>(hinge.x, hinge.z, -hinge.y)
+            let rotation = simd_quatf(angle: -angle * .pi / 180, axis: [1,0,0])
+            lid.simdOrientation = rotation
+            lid.simdPosition = pivot - rotation.act(pivot)
+        }
     }
     func makeCoordinator() -> Coordinator { Coordinator($selected) }
     final class Coordinator: NSObject {

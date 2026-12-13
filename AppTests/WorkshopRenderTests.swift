@@ -15,7 +15,22 @@ final class WorkshopRenderTests: XCTestCase {
 
     @MainActor func testPreview() throws {
         guard let device = MTLCreateSystemDefaultDevice() else { throw XCTSkip("Metal unavailable") }
-        let parts = try ShapeDraft(kind: .tray).render([], selection: nil)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("MakerDock-LayoutQA.noindex")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for style in ShapeDraft.Lid.allCases {
+            let draft = ShapeDraft(kind: .tray, lid: style)
+            let parts = try draft.render([], selection: nil)
+            if style != .open {
+                let url = folder.appendingPathComponent("example-" + style.rawValue + ".3mf")
+                if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+                try PrintMesh.write(parts, title: "60 mm case", to: url)
+                try snapshot(parts, device: device, name: style.rawValue + "-layout")
+            }
+            try snapshot(draft.assembled(parts, degrees: 80), device: device, name: style.rawValue)
+        }
+    }
+
+    @MainActor private func snapshot(_ parts: [PrintMesh], device: MTLDevice, name: String) throws {
         let (scene, camera, _) = MeshDisplay.scene(parts, selected: 0)
         scene.background.contents = NSColor(white: 0.14, alpha: 1)
         let renderer = SCNRenderer(device: device, options: nil)
@@ -25,8 +40,8 @@ final class WorkshopRenderTests: XCTestCase {
         let image = try XCTUnwrap(NSBitmapImageRep(data: try XCTUnwrap(photo.tiffRepresentation)))
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("MakerDock-LayoutQA.noindex")
         try FileManager.default.createDirectory(at: file, withIntermediateDirectories: true)
-        try XCTUnwrap(image.representation(using: .png, properties: [:])).write(to: file.appendingPathComponent("workspace-tray.png"))
+        try XCTUnwrap(image.representation(using: .png, properties: [:])).write(to: file.appendingPathComponent("workspace-" + name + ".png"))
         let center = try XCTUnwrap(image.colorAt(x: image.pixelsWide/2, y: image.pixelsHigh/2)?.usingColorSpace(.sRGB))
-        XCTAssertGreaterThan(center.blueComponent, center.redComponent + 0.1)
+        if name == "open" { XCTAssertGreaterThan(center.blueComponent, center.redComponent + 0.1) }
     }
 }

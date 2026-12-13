@@ -8,14 +8,24 @@ struct ShapeDraft: Codable, Equatable {
     var y: Float = 40
     var z: Float = 20
     var wall: Float = 2
+    enum Lid: String, Codable, CaseIterable { case open, fitted, hinged }
+    var lid: Lid?
+    var clearance: Float?
+    var style: Lid { lid ?? .open }
+    var gap: Float { clearance ?? 0.3 }
     var dimensions: SIMD3<Float> { [x,y,z] }
     var valid: Bool {
-        [x,y,z].allSatisfy { (0.1...1000).contains($0) } &&
-        (kind != .tray || (wall >= 0.3 && 2 * wall < min(x,y) && wall < z))
+        guard [x,y,z].allSatisfy({ (0.1...1000).contains($0) }) else { return false }
+        guard kind == .tray else { return style == .open }
+        guard wall >= 0.3, 2 * wall < min(x,y), wall < z else { return false }
+        if style == .open { return true }
+        guard (0.15...0.6).contains(gap), wall >= 1.2 else { return false }
+        if style == .hinged { return x >= 24 && z >= 6 }
+        return z - wall >= 3 && min(x,y) > 4 * wall + 2 * gap + 1
     }
 
     func render(_ original: [PrintMesh], selection: Int?) throws -> [PrintMesh] {
-        guard valid else { throw ShelfError.message(L("workshop.invalid")) }
+        guard valid else { throw ShelfError.message(L(style == .open ? "workshop.invalid" : "case.invalid")) }
         if kind == .resize {
             guard let i = selection, original.indices.contains(i) else { throw ShelfError.message(L("workshop.select")) }
             var parts = original
@@ -26,6 +36,7 @@ struct ShapeDraft: Codable, Equatable {
             parts[i].vertices = parts[i].vertices.map { ($0 - anchor) * (dimensions / size) + anchor }
             return parts
         }
+        if style != .open { return caseParts() }
         var points = [SIMD3<Float>](), triangles = [UInt32]()
         let sides = kind == .cylinder ? 64 : 4
         func ring(inset: Float, height: Float) {

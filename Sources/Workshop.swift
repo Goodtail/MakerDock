@@ -34,6 +34,9 @@ struct Workshop: View {
     @State private var settings: ProcessValues?
     @State private var baseline: ProcessValues?
     @State private var draft = ShapeDraft()
+    @State private var assembled = false
+    @State private var angle: Float = 65
+    private var hasLid: Bool { editing && draft.kind == .tray && draft.style != .open && preview.count == 2 }
     @State private var editing = false
     @State private var message = ""
     @State private var image: URL?
@@ -123,7 +126,11 @@ struct Workshop: View {
             ZStack {
                 ModelStage()
                 if loading { ProgressView() }
-                else if !preview.isEmpty { MeshScene(parts: preview, selected: $selected).id(revision) }
+                else if !preview.isEmpty {
+                    MeshScene(parts: hasLid && assembled ? draft.assembled(preview, degrees: 0) : preview, selected: $selected,
+                              hinge: hasLid && assembled && draft.style == .hinged ? draft.hingeAxis : nil, angle: angle)
+                        .id(revision.uuidString + String(assembled))
+                }
                 else { Text(L("mesh.failed")) }
             }.clipShape(RoundedRectangle(cornerRadius: 18))
             HStack {
@@ -155,6 +162,7 @@ struct Workshop: View {
                     Text("mm").foregroundStyle(.secondary)
                 }.disabled(locked)
             }
+            if editing && draft.kind == .tray { caseControls }
             if !editing, let values = Binding($settings) {
                 HStack {
                     Text(L("workshop.layer"))
@@ -180,6 +188,46 @@ struct Workshop: View {
                 }.buttonStyle(.link)
             }
         }
+    }
+
+    private var caseControls: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack {
+                Picker(L("case.lid"), selection: Binding(get: { draft.style }, set: {
+                    draft.lid = $0
+                    selected = nil
+                    assembled = false
+                })) {
+                    ForEach(ShapeDraft.Lid.allCases, id: \.self) { style in
+                        Text(L("case." + style.rawValue)).tag(style)
+                    }
+                }.pickerStyle(.segmented)
+                if draft.style != .open {
+                    field(L("case.gap"), Binding(get: { draft.gap }, set: { draft.clearance = $0 }))
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+            }
+            HStack {
+                if draft.valid {
+                    Text(L("case.cavity") + "  " + meshDimensions(draft.inside)).font(.caption).foregroundStyle(Design.secondary)
+                }
+                Spacer()
+                if hasLid {
+                    Button(L(assembled ? "case.layout" : "case.assembly")) { assembled.toggle() }
+                        .buttonStyle(WorkspaceButton(kind: .accent, height: 26))
+                }
+            }
+            if hasLid && assembled && draft.style == .hinged {
+                HStack {
+                    Slider(value: $angle, in: 0...90, step: 1) { Text(L("case.angle")) }
+                    Text("\(Int(angle))°").monospacedDigit().frame(width: 35)
+                }
+            }
+            if draft.style != .open {
+                Text(L(draft.style == .hinged ? "case.pin" : "case.fit")).font(.caption).foregroundStyle(Design.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }.disabled(locked)
     }
 
     private func field(_ name: String, _ value: Binding<Float>) -> some View {
@@ -265,7 +313,7 @@ struct Workshop: View {
                             }
                             if let shape = turn.reply.shape {
                                 Button { modeling = true; apply(shape) } label: {
-                                    Label(L("workshop.apply") + " · " + meshDimensions(shape.dimensions), systemImage: "cube")
+                                    Label(L("workshop.apply") + (shape.style == .open ? "" : " · " + L("case." + shape.style.rawValue)) + " · " + meshDimensions(shape.dimensions), systemImage: "cube")
                                 }.buttonStyle(WorkspaceButton(kind: .accent)).disabled(locked)
                             }
                         }.id(turn.id)
@@ -459,6 +507,7 @@ struct Workshop: View {
             target = selected
         } else { selected = nil; target = nil }
         editing = true
+        assembled = false
         draft = shape
         render()
     }
@@ -474,6 +523,7 @@ struct Workshop: View {
                 try await Task.sleep(nanoseconds: 120_000_000)
                 let result = try await Task.detached { try shape.render(data, selection: part) }.value
                 guard !Task.isCancelled else { return }
+                if let selected, !result.indices.contains(selected) { self.selected = nil }
                 preview = result; revision = UUID(); rendering = false; issue = nil
             } catch {
                 if !Task.isCancelled { issue = error.localizedDescription; rendering = false; preview = [] }

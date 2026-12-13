@@ -734,3 +734,27 @@
 "chat.reload" = "刷新模型列表";
 "chat.pickAgain" = "请选择可用的模型和推理强度。";
 "chat.noModels" = "无法获取模型列表。可使用 Codex 默认值。";
+
+"case.lid" = "盖子";
+
+"case.open" = "无";
+
+"case.fitted" = "嵌入式";
+
+"case.hinged" = "铰链";
+
+"case.gap" = "单侧间隙";
+
+"case.assembly" = "组装";
+
+"case.layout" = "打印布局";
+
+"case.angle" = "打开角度";
+
+"case.pin" = "另用 1.75 mm 耗材作轴。先试打以检查孔顶桥接和旋转间隙。";
+
+"case.fit" = "嵌入深度 2.5 mm。盖子外侧朝下打印，先试装。";
+
+"case.cavity" = "内尺寸";
+
+"case.invalid" = "壁厚至少 1.2 mm，单侧间隙 0.15–0.6 mm。嵌入式需深度至少 3 mm 和凸缘空间，铰链式需宽至少 24 mm、高至少 6 mm。";

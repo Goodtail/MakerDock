@@ -734,3 +734,27 @@
 "chat.reload" = "Refresh model list";
 "chat.pickAgain" = "Choose an available model and reasoning effort.";
 "chat.noModels" = "Model list unavailable. Codex defaults are available.";
+
+"case.lid" = "Lid";
+
+"case.open" = "None";
+
+"case.fitted" = "Inset";
+
+"case.hinged" = "Hinged";
+
+"case.gap" = "Side gap";
+
+"case.assembly" = "Assembly";
+
+"case.layout" = "Print layout";
+
+"case.angle" = "Opening angle";
+
+"case.pin" = "Use a separate 1.75 mm filament pin. Test channel bridging and free rotation first.";
+
+"case.fit" = "2.5 mm lip · Print lid face down. Test fit first.";
+
+"case.cavity" = "Interior";
+
+"case.invalid" = "Use walls ≥1.2 mm and a 0.15–0.6 mm side gap. Allow ≥3 mm depth and lip space for inset lids or ≥24 mm width and ≥6 mm height for hinges.";

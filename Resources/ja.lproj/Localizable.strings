@@ -734,3 +734,27 @@
 "chat.reload" = "モデル一覧を更新";
 "chat.pickAgain" = "利用できるモデルと推論の強度を選んでください。";
 "chat.noModels" = "モデル一覧を取得できません。Codexの既定値は使用できます。";
+
+"case.lid" = "ふた";
+
+"case.open" = "なし";
+
+"case.fitted" = "はめ込み";
+
+"case.hinged" = "ヒンジ";
+
+"case.gap" = "片側の隙間";
+
+"case.assembly" = "組立表示";
+
+"case.layout" = "印刷配置";
+
+"case.angle" = "開き角度";
+
+"case.pin" = "別途1.75 mmのフィラメントを軸に使用し、穴のブリッジと回転を試し刷りで確認してください。";
+
+"case.fit" = "差し込み深さ2.5 mm。ふたの表面を下にして、はめ合いをテストしてください。";
+
+"case.cavity" = "内寸";
+
+"case.invalid" = "壁厚1.2 mm以上、隙間0.15～0.6 mm。はめ込みは内寸深さ3 mm以上と縁の余白、ヒンジは幅24 mm、高さ6 mm以上が必要です。";
