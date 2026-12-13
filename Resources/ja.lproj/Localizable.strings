@@ -594,3 +594,15 @@
 "browser.zoomIn" = "ページを拡大";
 "browser.zoomOut" = "ページを縮小";
 "browser.resetZoom" = "表示倍率をリセット";
+
+"project.folder" = "プロジェクトフォルダ";
+
+"project.hint" = "新規のダウンロードと作業用コピーをモデル別に保存します。既存のファイルは移動しません。";
+
+"project.choose" = "フォルダを選択";
+
+"project.group" = "バージョンをまとめる";
+
+"project.versions" = "バージョンを比較";
+
+"project.reveal" = "Finderで作業ファイルを表示";

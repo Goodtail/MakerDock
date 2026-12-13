@@ -594,3 +594,15 @@
 "browser.zoomIn" = "페이지 확대";
 "browser.zoomOut" = "페이지 축소";
 "browser.resetZoom" = "기본 크기로 보기";
+
+"project.folder" = "프로젝트 저장 폴더";
+
+"project.hint" = "새 다운로드와 작업 사본을 모델별로 저장합니다. 기존 파일은 이동하지 않습니다.";
+
+"project.choose" = "저장 폴더 선택";
+
+"project.group" = "버전별 묶어 보기";
+
+"project.versions" = "버전 비교";
+
+"project.reveal" = "Finder에서 작업 파일 보기";

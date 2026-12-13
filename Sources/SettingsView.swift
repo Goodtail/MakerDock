@@ -45,6 +45,11 @@ struct SettingsView: View {
                             .font(Design.caption).foregroundStyle(Design.secondary)
                     }
                     Divider()
+                    section(L("project.folder")) {
+                        Text(model.preferences.projectsPath).textSelection(.enabled)
+                        Text(L("project.hint")).foregroundStyle(.secondary)
+                        Button(L("project.choose")) { model.chooseProjects() }
+                    }
                     section(L("settings.folders")) {
                         Text(L("settings.foldersDescription")).foregroundStyle(Design.secondary)
                         ForEach(model.preferences.folders, id: \.self) { path in

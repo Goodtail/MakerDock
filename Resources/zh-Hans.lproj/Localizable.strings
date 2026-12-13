@@ -594,3 +594,15 @@
 "browser.zoomIn" = "放大页面";
 "browser.zoomOut" = "缩小页面";
 "browser.resetZoom" = "重置缩放";
+
+"project.folder" = "项目文件夹";
+
+"project.hint" = "按模型保存新下载和工作副本。现有文件不会移动。";
+
+"project.choose" = "选择文件夹";
+
+"project.group" = "合并版本";
+
+"project.versions" = "比较版本";
+
+"project.reveal" = "在访达中显示工作文件";

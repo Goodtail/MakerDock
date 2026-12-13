@@ -594,3 +594,15 @@
 "browser.zoomIn" = "Zoom in";
 "browser.zoomOut" = "Zoom out";
 "browser.resetZoom" = "Reset zoom";
+
+"project.folder" = "Project folder";
+
+"project.hint" = "New downloads and working copies are filed by model. Existing files stay in place.";
+
+"project.choose" = "Choose folder";
+
+"project.group" = "Group versions";
+
+"project.versions" = "Compare versions";
+
+"project.reveal" = "Show working file in Finder";
