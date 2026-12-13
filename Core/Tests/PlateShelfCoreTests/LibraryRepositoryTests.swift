@@ -513,3 +513,16 @@ extension LibraryRepositoryTests {
         XCTAssertTrue(FileManager.default.fileExists(atPath: repo.rootURL.appendingPathComponent(item.filePath).path))
     }
 }
+
+extension LibraryRepositoryTests {
+    func testMeshComponentTransformAndCycleLimit() throws {
+        let main = #"<model xmlns:p="urn:production"><resources><object id="1"><components><component p:path="/3D/Objects/a.model" objectid="7" transform="1 0 0 0 1 0 0 0 1 4 0 0"/></components></object></resources><build><item objectid="1" transform="1 0 0 0 1 0 0 0 1 0 3 0"/></build></model>"#
+        let part = #"<model><resources><object id="7"><mesh><vertices><vertex x="0" y="0" z="0"/><vertex x="1" y="0" z="0"/><vertex x="0" y="1" z="0"/></vertices><triangles><triangle v1="0" v2="1" v3="2"/></triangles></mesh></object></resources></model>"#
+        let url = try fixture(changes: ["3D/3dmodel.model": Data(main.utf8), "3D/Objects/a.model": Data(part.utf8)])
+        let mesh = try XCTUnwrap(PrintMesh.read(url).first)
+        XCTAssertEqual(mesh.vertices[1], [5,3,0])
+        let cycle = #"<model><object id="1"><component objectid="1"/></object><build><item objectid="1"/></build></model>"#
+        let bad = try fixture("cycle.3mf", changes: ["3D/3dmodel.model": Data(cycle.utf8)])
+        XCTAssertThrowsError(try PrintMesh.read(bad))
+    }
+}

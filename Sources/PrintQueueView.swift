@@ -8,6 +8,7 @@ struct PrintQueueView: View {
     @AppStorage("queue.changeoverMinutes") private var changeoverMinutes = 5
     @State private var startNow = true
     @State private var startDate = Date()
+    @State private var preview: ShelfItem?
     @State private var recordItem: ShelfItem?
     @State private var durationItem: ShelfItem?
     @State private var startingItem: ShelfItem?
@@ -61,6 +62,7 @@ struct PrintQueueView: View {
                 }
             }.background(Design.canvas)
         }
+        .sheet(item: $preview) { ModelPreview(item: $0, model: model, shape: false) }
         .background(GeometryReader { proxy in
             Color.clear.onAppear { contentWidth = proxy.size.width }.onChange(of: proxy.size.width) { contentWidth = $0 }
         })
@@ -138,7 +140,7 @@ struct PrintQueueView: View {
                     .help(L("queue.fitHint"))
             }
         }.padding(Design.regular)
-            .background(Design.surface, in: RoundedRectangle(cornerRadius: Design.cardRadius))
+            .dockGlass()
             .overlay(RoundedRectangle(cornerRadius: Design.cardRadius).stroke(Design.divider))
             .padding(.horizontal, Design.large).padding(.bottom, Design.regular)
     }
@@ -148,7 +150,10 @@ struct PrintQueueView: View {
         let printing = entry?.isPrinting == true
         return VStack(alignment: .leading, spacing: Design.medium) {
             HStack(alignment: .top, spacing: Design.medium) {
-                ModelImage(url: model.imageURL(item)).frame(width: 64, height: 64)
+                Button { preview = item } label: {
+                    ModelImage(url: model.imageURL(item)).frame(width: 82, height: 82)
+                        .overlay(alignment: .bottomTrailing) { Image(systemName: "arrow.up.left.and.arrow.down.right").padding(5).background(.thinMaterial, in: Circle()) }
+                }.buttonStyle(.plain).help(L("mesh.preview"))
                 VStack(alignment: .leading, spacing: Design.small) {
                     HStack(alignment: .firstTextBaseline) {
                         Text(printing ? L("queue.printing") : String(index + 1)).font(Design.caption).foregroundStyle(printing ? Design.accent : Design.secondary)

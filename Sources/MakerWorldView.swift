@@ -99,7 +99,7 @@ struct MakerWorldView: View {
                     Button { browser.isLoading ? browser.stop() : browser.reload() } label: {
                         Image(systemName: browser.isLoading ? "xmark" : "arrow.clockwise").frame(width: 30, height: 30).contentShape(Rectangle())
                     }.buttonStyle(.plain).help(browser.isLoading ? L("불러오기 중지") : L("페이지 새로고침"))
-                }.padding(.horizontal, Design.medium).padding(.vertical, 4).background(Design.surface, in: RoundedRectangle(cornerRadius: Design.controlRadius))
+                }.padding(.horizontal, Design.medium).padding(.vertical, 4).dockGlass(20)
                     .overlay(RoundedRectangle(cornerRadius: Design.controlRadius).stroke(Design.divider))
                 if browser.zoom != 1 {
                     Button("\(Int((browser.zoom * 100).rounded()))%") { browser.resetZoom() }

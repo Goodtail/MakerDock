@@ -34,8 +34,6 @@ struct ContentView: View {
             }
         }
         .font(Design.body).foregroundStyle(Design.ink)
-        .toolbarBackground(Design.surface, for: .windowToolbar)
-        .toolbarBackground(.visible, for: .windowToolbar)
         .toolbar {
             ToolbarItemGroup {
                 if !model.filter.isBrowser {
@@ -130,8 +128,8 @@ struct ContentView: View {
                 Label(L("local.storage"), systemImage: "internaldrive").font(Design.value)
                 Text(String(format: L("folder.count"), model.preferences.folders.count)).font(Design.caption).foregroundStyle(Design.secondary)
                 Button(L("manage.folders")) { model.showSettings = true }.buttonStyle(.link).font(Design.caption)
-            }.padding(Design.large)
-        }.background(Design.sidebarSurface)
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(14).dockGlass().padding(12)
+        }
     }
     private func exploreRow(_ filter: ShelfFilter, icon: String) -> some View {
         Button { model.selectFilter(filter) } label: {
@@ -201,8 +199,7 @@ struct ContentView: View {
                     Image(systemName: "magnifyingglass").foregroundStyle(Design.secondary)
                     TextField(L("search.placeholder"), text: $model.search).textFieldStyle(.plain)
                     if !model.search.isEmpty { Button { model.search = "" } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.plain) }
-                }.padding(Design.medium).background(Design.surface, in: RoundedRectangle(cornerRadius: Design.controlRadius))
-                    .overlay(RoundedRectangle(cornerRadius: Design.controlRadius).stroke(Design.divider))
+                }.padding(Design.medium).dockGlass(22)
                 if model.selectionMode { LibrarySelectionBar(model: model, showPrint: $showBatchPrint) }
             }.padding(Design.large)
             if model.visibleItems.isEmpty {
@@ -337,10 +334,10 @@ struct ModelCard: View {
                     EstimateLabel(estimate: estimate)
                 }.padding(Design.medium)
             }
-            .background(selected || hover ? Design.selection : Design.surface)
+            .background(selected || hover ? Design.selection : Design.surface.opacity(0.86))
             .clipShape(RoundedRectangle(cornerRadius: Design.cardRadius))
             .overlay(RoundedRectangle(cornerRadius: Design.cardRadius).strokeBorder(selected ? Design.accent : Design.divider, lineWidth: selected ? 2 : 1))
-            .shadow(color: Design.shadow.opacity(selected ? 0.12 : 0.06), radius: selected ? 8 : 3, y: 2)
+            .shadow(color: Design.shadow.opacity(selected || hover ? 0.15 : 0.06), radius: selected || hover ? 12 : 5, y: 3)
         }.buttonStyle(.plain).onHover { hover = $0 }.help(item.title)
     }
 }

@@ -4,6 +4,7 @@ import PlateShelfCore
 struct ItemInspector: View {
     @ObservedObject var model: LibraryViewModel
     let item: ShelfItem
+    @State private var preview = false
     @State private var zoomPlate: PlateRecord?
     @State private var tags = ""
     @State private var note = ""
@@ -26,6 +27,10 @@ struct ItemInspector: View {
                 }
                 VStack(alignment: .leading, spacing: Design.small) {
                     VersionList(model: model, item: item)
+                    Button { preview = true } label: {
+                        Label(L("mesh.preview"), systemImage: "cube").frame(maxWidth: .infinity).padding(.vertical, 9)
+                    }.buttonStyle(.plain).foregroundStyle(Design.accent).dockGlass()
+                        .sheet(isPresented: $preview) { ModelPreview(item: item, model: model) }
                     Button { model.openInStudio(item) } label: { Label(L("studio.open"), systemImage: "arrow.up.forward.app").frame(maxWidth: .infinity).padding(.vertical, Design.tiny) }
                     .buttonStyle(.borderedProminent).tint(Design.action).foregroundStyle(Color.white)
                     Button { model.openInFusion(item) } label: {
@@ -137,7 +142,7 @@ struct ItemInspector: View {
                     if model.copyCount(item) > 1 { Text(String(format: L("source.copies"), model.copyCount(item))).font(Design.caption).foregroundStyle(Design.secondary) }
                 }
             }.padding(Design.regular)
-        }.background(Design.surface)
+        }.background(.regularMaterial)
         .onAppear { tags = item.tags.joined(separator: ", "); note = item.note }
         .onDisappear {
             if tags != item.tags.joined(separator: ", ") || note != item.note { Task { await model.saveMetadata(item, tags: tags, note: note) } }

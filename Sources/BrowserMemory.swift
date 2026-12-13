@@ -104,6 +104,7 @@ struct BrowserLibrary: View {
     @ObservedObject var model: LibraryViewModel
     @Environment(\.dismiss) var dismiss
     @State var collection: Bool
+    @State private var preview: ShelfItem?
     @State private var query = ""
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -139,7 +140,7 @@ struct BrowserLibrary: View {
                         }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                     }.buttonStyle(.plain)
                     if let match {
-                        Button { dismiss(); model.search = ""; model.filter = .all; model.selectionID = match.id } label: { Image(systemName: "cube") }
+                        Button { preview = match } label: { Image(systemName: "cube") }
                     }
                     Button {
                         if collection { workspace.saved.removeAll { $0.url == page.url } }
@@ -160,5 +161,6 @@ struct BrowserLibrary: View {
                 }
             }
         }.padding(22).frame(width: 580, height: 530)
+        .sheet(item: $preview) { ModelPreview(item: $0, model: model) }
     }
 }

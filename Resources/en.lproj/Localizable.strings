@@ -616,3 +616,9 @@
 "memory.hint" = "Index models loaded on the collection page on this Mac. Scroll down on the page to add more.";
 
 "memory.index" = "Add models on this page";
+
+"mesh.preview" = "3D preview";
+
+"mesh.help" = "Drag to orbit · Scroll to zoom · Click a part";
+
+"mesh.failed" = "No supported mesh was found in this file.";
