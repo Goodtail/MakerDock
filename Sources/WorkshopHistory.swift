@@ -16,6 +16,7 @@ struct WorkshopSession: Codable {
     var modeling = false
     var attachment: String?
     var automaticTitle: Bool?
+    var choice: WorkshopChoice?
 
     static let filename = "Session.json"
 
@@ -25,7 +26,7 @@ struct WorkshopSession: Codable {
             draft == other.draft && editing == other.editing && target == other.target &&
             selected == other.selected && settings == other.settings && modeling == other.modeling &&
             attachment == other.attachment && turns.last?.id == other.turns.last?.id &&
-            interrupted == other.interrupted && automaticTitle == other.automaticTitle
+            interrupted == other.interrupted && automaticTitle == other.automaticTitle && choice == other.choice
     }
 
     static func load(at directory: URL) throws -> WorkshopSession? {

@@ -727,3 +727,10 @@
 "chat.open" = "Open project folder";
 "chat.name" = "Rename";
 "chat.stop" = "Stop generating";
+
+"chat.gpt" = "GPT model";
+"chat.effort" = "Reasoning effort";
+"chat.default" = "Default";
+"chat.reload" = "Refresh model list";
+"chat.pickAgain" = "Choose an available model and reasoning effort.";
+"chat.noModels" = "Model list unavailable. Codex defaults are available.";

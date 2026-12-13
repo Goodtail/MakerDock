@@ -727,3 +727,10 @@
 "chat.open" = "打开项目文件夹";
 "chat.name" = "重命名";
 "chat.stop" = "停止生成";
+
+"chat.gpt" = "GPT 模型";
+"chat.effort" = "推理强度";
+"chat.default" = "默认";
+"chat.reload" = "刷新模型列表";
+"chat.pickAgain" = "请选择可用的模型和推理强度。";
+"chat.noModels" = "无法获取模型列表。可使用 Codex 默认值。";

@@ -16,6 +16,7 @@ struct Workshop: View {
     @State private var title = ""
     @State private var directory: URL?
     @State private var modeling = false
+    @State private var choice = WorkshopChoice()
     @State private var answering = false
     @State private var dirty = false
     @State private var readOnly = false
@@ -75,6 +76,8 @@ struct Workshop: View {
             }
         }.background(Design.canvas).foregroundStyle(Design.ink)
             .task { await prepare() }
+            .task { await client.loadModels() }
+            .onChange(of: choice) { _ in changed() }
             .onChange(of: settings) { _ in savedURL = nil; changed() }
             .onChange(of: draft) { _ in if !loading { render() }; changed() }
             .onChange(of: editing) { _ in changed() }
@@ -106,7 +109,7 @@ struct Workshop: View {
                 WorkspaceIcon(symbol: "folder", hint: L("chat.open")) { NSWorkspace.shared.open(directory) }
             }
             if !client.signedIn && !client.busy && !readOnly {
-                Button(L("workshop.login")) { Task { await client.check(login: true) } }
+                Button(L("workshop.login")) { Task { await client.check(login: true); await client.refreshModels() } }
                     .buttonStyle(WorkspaceButton(kind: .outline))
             }
             Button { modeling.toggle() } label: {
@@ -313,11 +316,18 @@ struct Workshop: View {
             }.padding(12).background(Design.canvas, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(composing ? Design.accent.opacity(0.75) : Design.divider))
                 .shadow(color: .black.opacity(0.07), radius: 10, y: 4)
+            WorkshopModelPicker(client: client, choice: $choice)
+                .disabled(locked).padding(.leading, 8)
+            if !client.loadingModels && (try? choice.arguments(in: client.models)) == nil {
+                Text(L("chat.pickAgain")).font(.caption).foregroundStyle(Design.warning)
+            } else if client.modelListFailed {
+                Text(L("chat.noModels")).font(.caption).foregroundStyle(Design.secondary)
+            }
         }
     }
 
     private var canSend: Bool {
-        !locked && client.signedIn && !client.busy && !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !locked && client.signedIn && !client.busy && !client.loadingModels && !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private func prepare() async {
@@ -338,6 +348,7 @@ struct Workshop: View {
                 if let record = session {
                     turns = record.turns
                     title = record.automaticTitle == true ? "" : record.title
+                    choice = record.choice ?? WorkshopChoice()
                     message = record.composer
                     image = WorkshopSession.image(record.attachment, in: directory)
                     interrupted = record.interrupted
@@ -409,7 +420,7 @@ struct Workshop: View {
         return WorkshopSession(title: name, sourceID: project.source?.id, turns: turns,
                                      composer: message, interrupted: answering || interrupted, search: search,
                                      draft: draft, editing: editing, target: target, selected: selected,
-                                     settings: settings, modeling: modeling, attachment: image?.lastPathComponent, automaticTitle: trimmed.isEmpty)
+                                     settings: settings, modeling: modeling, attachment: image?.lastPathComponent, automaticTitle: trimmed.isEmpty, choice: choice)
     }
 
     private func persist() throws {
@@ -484,6 +495,7 @@ struct Workshop: View {
             if title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 title = String(message.trimmingCharacters(in: .whitespacesAndNewlines).prefix(48))
             }
+            _ = try choice.arguments(in: client.models)
             try persist()
             issue = nil
             let copy = image
@@ -495,7 +507,7 @@ struct Workshop: View {
                 context += ", layer mm " + String(settings.layer) + ", walls " + String(settings.walls) + ", infill percent " + String(settings.infill)
             }
             let question = String(message.prefix(5000))
-            let reply = try await client.ask(question, context: context, turns: turns, image: copy, search: search)
+            let reply = try await client.ask(question, context: context, turns: turns, image: copy, search: search, choice: choice)
             let turn = WorkshopTurn(question: question, reply: reply, image: copy?.lastPathComponent, selection: part)
             guard ready else { return }
             turns.append(turn)

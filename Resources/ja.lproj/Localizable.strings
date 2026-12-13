@@ -727,3 +727,10 @@
 "chat.open" = "プロジェクトフォルダを開く";
 "chat.name" = "名前を変更";
 "chat.stop" = "回答を停止";
+
+"chat.gpt" = "GPTモデル";
+"chat.effort" = "推論の強度";
+"chat.default" = "デフォルト";
+"chat.reload" = "モデル一覧を更新";
+"chat.pickAgain" = "利用できるモデルと推論の強度を選んでください。";
+"chat.noModels" = "モデル一覧を取得できません。Codexの既定値は使用できます。";
