@@ -15,6 +15,15 @@ struct Workshop: View {
     @StateObject private var client = WorkshopClient()
     @State private var title = ""
     @State private var attachment: ShelfItem?
+    @State private var surface: SurfacePoint?
+    @State private var fusionDrafts = [UUID]()
+    @State private var runningPlan = false
+    private var meshKey: String {
+        if let draftID = fusionDrafts.last { return draftID.uuidString }
+        if editing { return "resize-\(target ?? -1)-\(draft.dimensions)" }
+        if let p = appliedPocket { return "recess-\(p.width)-\(p.depth)" }
+        return "original"
+    }
     @State private var pocket: InsertPocket?
     @State private var appliedPocket: PocketProposal?
     @State private var fusionEndpoint = FusionWorkshop.endpoint(nil)
@@ -58,7 +67,7 @@ struct Workshop: View {
     @State private var issue: String?
     @State private var renderTask: Task<Void, Never>?
     @State private var rendering = false
-    private var locked: Bool { saving || loading || answering || readOnly || attaching }
+    private var locked: Bool { runningPlan || saving || loading || answering || readOnly || attaching }
     private var selectionText: String? {
         guard let selected, preview.indices.contains(selected) else { return nil }
         let part = preview[selected], b = part.bounds
@@ -118,6 +127,7 @@ struct Workshop: View {
             .onChange(of: title) { _ in changed() }
             .onChange(of: image) { _ in changed() }
             .onChange(of: search) { _ in changed() }
+            .onChange(of: surface) { _ in changed() }
             .onChange(of: selected) { _ in changed() }
             .onChange(of: modeling) { _ in changed() }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in flush() }
@@ -158,27 +168,48 @@ struct Workshop: View {
                 if loading { ProgressView() }
                 else if !preview.isEmpty {
                     MeshScene(parts: hasLid && assembled ? draft.assembled(preview, degrees: 0) : preview, selected: $selected,
-                              hinge: hasLid && assembled && draft.style == .hinged ? draft.hingeAxis : nil, angle: angle)
+                              hinge: hasLid && assembled && draft.style == .hinged ? draft.hingeAxis : nil, angle: angle,
+                              surface: attachment == nil || (editing && draft.kind != .resize) ? nil : $surface)
                         .id(revision.uuidString + String(assembled))
+                        .allowsHitTesting(!locked && !rendering)
                 }
                 else { Text(L("edit.empty")).foregroundStyle(Design.secondary) }
             }.clipShape(RoundedRectangle(cornerRadius: 18))
             HStack {
-                Text(selectionText ?? L("mesh.help")).lineLimit(1).font(.callout)
+                if let surface {
+                    Text(surface.label).monospacedDigit().lineLimit(1).font(.caption)
+                    Button { self.surface = nil } label: { Image(systemName: "xmark.circle") }.buttonStyle(.plain).disabled(locked)
+                } else {
+                    Text(attachment != nil ? L("cad.pick") : (selectionText ?? L("mesh.help"))).lineLimit(1).font(.callout)
+                }
                 Spacer()
-                if selected != nil, !original.isEmpty {
+                if selected != nil, !original.isEmpty, fusionDrafts.isEmpty {
                     Button(L("workshop.resize")) { resize() }
                         .disabled(locked || (editing && draft.kind != .resize))
                 }
             }
             HStack {
-                ForEach([ShapeDraft.Kind.box, .cylinder, .tray], id: \.self) { kind in
-                    Button(L("workshop." + kind.rawValue)) {
-                        selected = nil; target = nil; editing = true; draft = ShapeDraft(kind: kind); render()
-                    }.buttonStyle(WorkspaceButton(kind: editing && draft.kind == kind ? .selected : .quiet))
+                if !fusionDrafts.isEmpty {
+                    Button { Task { await undoFusion() } } label: { Label(L("cad.undo"),systemImage:"arrow.uturn.backward") }
+                }
+                if attachment == nil {
+                    ForEach([ShapeDraft.Kind.box, .cylinder, .tray], id: \.self) { kind in
+                        Button(L("workshop." + kind.rawValue)) {
+                            selected = nil; target = nil; editing = true; draft = ShapeDraft(kind: kind); render()
+                        }.buttonStyle(WorkspaceButton(kind: editing && draft.kind == kind ? .selected : .quiet))
+                    }
+                } else {
+                    Menu {
+                        ForEach(preview.indices,id:\.self) { index in
+                            Button("#\(index+1) · " + preview[index].name) { selected = index; surface = nil }
+                        }
+                    } label: {
+                        Text(selectionText ?? L("mesh.help")).lineLimit(1).font(.caption)
+                    }.menuStyle(.borderlessButton).fixedSize(horizontal: false,vertical: true)
                 }
                 Spacer()
                 Button(L("workshop.reset")) {
+                    fusionDrafts = []; surface = nil
                     editing = false; selected = original.count == 1 ? 0 : nil; target = nil; settings = baseline; appliedPocket = nil
                     if let pocket { manualWidth = pocket.width; manualDepth = pocket.height }
                     changed()
@@ -195,24 +226,25 @@ struct Workshop: View {
                 }.disabled(locked)
             }
             if editing && draft.kind == .tray { caseControls }
-            if !editing, let pocket {
-                HStack {
-                    Text(L("edit.pocket"))
-                    field("Ø", $manualWidth)
-                    field("↕", $manualDepth)
-                    Button(L("workshop.apply")) { Task { await applyPocket(PocketProposal(width: manualWidth, depth: manualDepth), fusion: false) } }
-                }.disabled(locked)
-                HStack {
-                    Text(PocketProposal(width: pocket.width, depth: pocket.height).label + (appliedPocket.map { " → " + $0.label } ?? ""))
-                        .font(.caption).foregroundStyle(Design.secondary).textSelection(.enabled)
-                    Spacer()
-                    Button(L("edit.section")) { showingSection = true }.buttonStyle(.link)
-                    Button("Fusion") {
-                        Task { await applyPocket(PocketProposal(width: manualWidth, depth: manualDepth), fusion: true) }
+            if !editing, fusionDrafts.isEmpty, let pocket {
+                DisclosureGroup(L("edit.pocket")) {
+                    HStack {
+                        field("Ø", $manualWidth)
+                        field("↕", $manualDepth)
+                        Button(L("workshop.apply")) { Task { await applyPocket(PocketProposal(width: manualWidth, depth: manualDepth), fusion: false) } }
                     }.disabled(locked)
+                    HStack {
+                        Text(PocketProposal(width: pocket.width, depth: pocket.height).label + (appliedPocket.map { " → " + $0.label } ?? ""))
+                            .font(.caption).foregroundStyle(Design.secondary).textSelection(.enabled)
+                        Spacer()
+                        Button(L("edit.section")) { showingSection = true }.buttonStyle(.link)
+                        Button("Fusion") {
+                            Task { await applyPocket(PocketProposal(width: manualWidth, depth: manualDepth), fusion: true) }
+                        }.disabled(locked)
+                    }
                 }
             }
-            if !editing, appliedPocket == nil, let values = Binding($settings) {
+            if !editing, fusionDrafts.isEmpty, appliedPocket == nil, let values = Binding($settings) {
                 HStack {
                     Text(L("workshop.layer"))
                     TextField("mm", value: values.layer, format: .number).frame(width: 55)
@@ -223,7 +255,7 @@ struct Workshop: View {
                     Text("%")
                 }.textFieldStyle(.roundedBorder).disabled(locked)
             }
-            Text(L(appliedPocket != nil ? "edit.preserve" : (!editing && settings != nil ? "workshop.processHint" : "workshop.exportHint"))).font(.caption).foregroundStyle(.secondary)
+            Text(L(!fusionDrafts.isEmpty ? "cad.export" : appliedPocket != nil ? "edit.preserve" : (!editing && settings != nil ? "workshop.processHint" : "workshop.exportHint"))).font(.caption).foregroundStyle(.secondary)
             HStack {
                 Button(L("workshop.save")) { Task { await save(open: false) } }.buttonStyle(WorkspaceButton(kind: .outline))
                 Button(L("studio.open")) { Task { await save(open: true) } }.buttonStyle(WorkspaceButton(kind: .primary))
@@ -357,16 +389,21 @@ struct Workshop: View {
                                     }.buttonStyle(.link)
                                 }
                             }
-                            if let plan = turn.reply.pocket, turn.sourceID == attachment?.id, !editing, pocket != nil {
+                            if let plan = turn.reply.fusion, let source = attachment, source.id == turn.sourceID,
+                               turn.meshKey == meshKey {
+                                FusionPlanCard(plan:plan) { Task { await applyFusion(plan, key:turn.meshKey) } }
+                                    .disabled(locked || rendering)
+                            }
+                            if let plan = turn.reply.pocket, fusionDrafts.isEmpty, turn.sourceID == attachment?.id, !editing, pocket != nil {
                                 HStack {
                                     Button(L("workshop.apply") + " · " + plan.label) { Task { await applyPocket(plan, fusion: false) } }
                                     Button("Fusion") { Task { await applyPocket(plan, fusion: true) } }
                                 }.disabled(locked)
                             }
-                            if let proposal = turn.reply.settings, !editing, settings != nil, turn.sourceID == attachment?.id, appliedPocket == nil {
+                            if let proposal = turn.reply.settings, fusionDrafts.isEmpty, !editing, settings != nil, turn.sourceID == attachment?.id, appliedPocket == nil {
                                 Button(L("workshop.apply") + " · " + String(format: "%.2f mm · %d · %d%%", proposal.layer, proposal.walls, proposal.infill)) { modeling = true; settings = proposal }.disabled(locked)
                             }
-                            if let shape = turn.reply.shape, turn.sourceID == attachment?.id {
+                            if let shape = turn.reply.shape, fusionDrafts.isEmpty, turn.sourceID == attachment?.id {
                                 Button { modeling = true; apply(shape) } label: {
                                     Label(L("workshop.apply") + (shape.style == .open ? "" : " · " + L("case." + shape.style.rawValue)) + " · " + meshDimensions(shape.dimensions), systemImage: "cube")
                                 }.buttonStyle(WorkspaceButton(kind: .accent)).disabled(locked)
@@ -389,13 +426,14 @@ struct Workshop: View {
 
     private var composer: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if runningPlan { HStack { ProgressView().controlSize(.small); Text(L("cad.working")) } }
             if attaching { ProgressView().controlSize(.small) }
             if let attachment {
                 HStack {
                     ModelImage(url: model.imageURL(attachment)).frame(width: 38, height: 38)
                     VStack(alignment: .leading) {
                         Text(attachment.readableName).lineLimit(1).truncationMode(.middle)
-                        Text("\(original.count) " + L("edit.parts") + (pocket.map { " · " + L("edit.pocket") + " " + PocketProposal(width: $0.width, depth: $0.height).label } ?? ""))
+                        Text("\(original.count) " + L("edit.parts"))
                             .font(.caption).foregroundStyle(Design.secondary)
                     }
                     Spacer()
@@ -407,7 +445,7 @@ struct Workshop: View {
                 Button(L("edit.chooseProfile")) { openDownload(pendingPage) }
             }
             if interrupted { Text(L("chat.recovered")).font(.caption).foregroundStyle(Design.warning) }
-            if let selectionText { Label(selectionText, systemImage: "scope").lineLimit(1).font(.caption) }
+            if let selectionText { Label(surface?.label ?? selectionText, systemImage: "scope").lineLimit(1).font(.caption) }
             if let image {
                 HStack {
                     ModelImage(url: image).frame(width: 72, height: 56)
@@ -448,7 +486,7 @@ struct Workshop: View {
     }
 
     private var canSend: Bool {
-        !locked && !client.busy && (!WorkshopFiles.links(message).isEmpty || (client.signedIn && !client.loadingModels && !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+        !locked && !rendering && !client.busy && (!WorkshopFiles.links(message).isEmpty || (client.signedIn && !client.loadingModels && !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
     }
 
     private func prepare() async {
@@ -482,6 +520,8 @@ struct Workshop: View {
                             modeling = record.modeling
                             editing = record.editing && (record.explicitGeometry == true || record.modeling || record.draft != ShapeDraft() || record.sourceID != nil)
                             appliedPocket = record.pocket
+                            fusionDrafts = record.fusionDrafts ?? []
+                            surface = record.surface
                             draft = record.draft
                             target = record.target
                         }
@@ -497,7 +537,10 @@ struct Workshop: View {
                 if original.count == 1 { selected = 0 }
             }
             guard !Task.isCancelled else { return }
-            if editing {
+            if let id = fusionDrafts.last, let directory, attachment != nil {
+                preview = try await readSnapshot(id, in:directory)
+                editing = false
+            } else if editing {
                 let shape = draft, data = original, part = target
                 preview = (try? await Task.detached { try shape.render(data, selection: part) }.value) ?? []
                 if preview.isEmpty { issue = L("workshop.invalid") }
@@ -549,7 +592,8 @@ struct Workshop: View {
         return WorkshopSession(title: name, sourceID: attachment?.id, turns: turns,
                                      composer: safeMessage, interrupted: answering || interrupted, search: search,
                                      draft: draft, editing: editing, target: target, selected: selected,
-                                     settings: settings, modeling: modeling, attachment: image?.lastPathComponent, automaticTitle: trimmed.isEmpty, choice: choice, pocket: editing ? nil : appliedPocket, explicitGeometry: true)
+                                     settings: settings, modeling: modeling, attachment: image?.lastPathComponent, automaticTitle: trimmed.isEmpty, choice: choice, pocket: editing ? nil : appliedPocket, explicitGeometry: true,
+                                     fusionDrafts: fusionDrafts.isEmpty ? nil : fusionDrafts, surface: surface)
     }
 
     private func persist() throws {
@@ -598,6 +642,7 @@ struct Workshop: View {
         renderTask?.cancel()
         savedURL = nil
         guard editing else { rendering = false; return }
+        surface = nil
         appliedPocket = nil
         let shape = draft, data = original, part = target
         rendering = true
@@ -614,8 +659,8 @@ struct Workshop: View {
         }
     }
 
-    private func probeFusion() async {
-        fusionEndpoint = await WorkshopClient.fusionEndpoint()
+    private func probeFusion(refresh: Bool = true) async {
+        if refresh { fusionEndpoint = await WorkshopClient.fusionEndpoint() }
         do {
             _ = try await FusionWorkshop.run(endpoint: fusionEndpoint)
             hasFusion = true
@@ -627,10 +672,10 @@ struct Workshop: View {
         guard !hasFusion, ready, let app = FusionHandoff.applicationURL(),
               NSRunningApplication.runningApplications(withBundleIdentifier: FusionHandoff.bundleIdentifier).isEmpty else { return }
         guard (try? await NSWorkspace.shared.openApplication(at: app, configuration: .init())) != nil else { return }
-        for _ in 0..<10 {
+        for _ in 0..<35 {
             try? await Task.sleep(nanoseconds: 1_000_000_000)
             guard ready, !Task.isCancelled else { return }
-            await probeFusion()
+            await probeFusion(refresh:false)
             if hasFusion { break }
         }
     }
@@ -647,9 +692,79 @@ struct Workshop: View {
                 _ = try await FusionWorkshop.run(preview[part], endpoint: fusionEndpoint)
                 issue = nil
             } catch { issue = error.localizedDescription }
-        } else if appliedPocket == nil && !editing {
+        } else if appliedPocket == nil && fusionDrafts.isEmpty && !editing {
             model.openInFusion(file)
         } else { issue = L("edit.fusionError") }
+    }
+
+    private func readSnapshot(_ id: UUID, in folder: URL) async throws -> [PrintMesh] {
+        let url = try LibraryViewModel.child("Drafts",under:folder).appendingPathComponent(id.uuidString + ".3mf")
+        return try await Task.detached { try WorkshopFiles.read(url) }.value
+    }
+
+    private func applyFusion(_ plan: FusionPlan, key: String?) async {
+        guard ready, !locked, !rendering, key == meshKey, let source = attachment else { return }
+        runningPlan = true
+        issue = nil
+        defer { runningPlan = false }
+        do {
+            try persist()
+            await prepareFusion()
+            guard ready, model.workshop?.id == project.id else { return }
+            guard hasFusion else { throw ShelfError.message(L("edit.fusionError")) }
+            let edited = try await FusionWorkshop.edit(preview, plan:plan, endpoint:fusionEndpoint)
+            guard ready, key == meshKey, source.id == attachment?.id, model.workshop?.id == project.id else { return }
+            let id = UUID()
+            let folder = try LibraryViewModel.child("Drafts",under:projectFolder())
+            let previous = preview
+            let seed = fusionDrafts.isEmpty && (editing || appliedPocket != nil) ? UUID() : nil
+            let file = folder.appendingPathComponent(id.uuidString + ".3mf")
+            let checked = try await Task.detached {
+                if let seed {
+                    try PrintMesh.write(previous,title:"Before Fusion",to:folder.appendingPathComponent(seed.uuidString + ".3mf"))
+                }
+                try PrintMesh.write(edited,title:"Fusion",to:file)
+                let restored = try PrintMesh.read(file)
+                guard restored.count == edited.count, zip(edited,restored).allSatisfy({
+                    $0.indices == $1.indices && $0.vertices == $1.vertices
+                }) else { throw ShelfError.message(L("cad.invalid")) }
+                return restored
+            }.value
+            guard ready, model.workshop?.id == project.id else { return }
+            if let seed { fusionDrafts.append(seed) }
+            fusionDrafts.append(id)
+            preview = checked
+            settings = baseline
+            editing = false
+            target = nil
+            appliedPocket = nil
+            surface = nil
+            selected = plan.targets.sorted().first.map { $0-1 }
+            modeling = true
+            revision = UUID()
+            savedURL = nil
+            dirty = true
+            try persist()
+        } catch { issue = error.localizedDescription }
+    }
+
+    private func undoFusion() async {
+        guard !locked, let folder = directory, !fusionDrafts.isEmpty else { return }
+        runningPlan = true
+        defer { runningPlan = false }
+        do {
+            let prior = fusionDrafts.dropLast().last
+            let restored: [PrintMesh]
+            if let prior { restored = try await readSnapshot(prior, in:folder) }
+            else { restored = original }
+            guard ready else { return }
+            preview = restored
+            fusionDrafts.removeLast()
+            surface = nil; selected = preview.count == 1 ? 0 : nil
+            issue = nil; savedURL = nil; revision = UUID()
+            dirty = true
+            try persist()
+        } catch { issue = error.localizedDescription }
     }
 
     private func applyPocket(_ proposal: PocketProposal, fusion: Bool) async {
@@ -669,6 +784,7 @@ struct Workshop: View {
             }
             guard ready else { return }
             issue = nil
+            surface = nil
             preview = [result]
             manualWidth = proposal.width
             manualDepth = proposal.depth
@@ -698,6 +814,7 @@ struct Workshop: View {
 
     private func detachFile() {
         renderTask?.cancel()
+        fusionDrafts = []; surface = nil
         attachment = nil; original = []; preview = []; selected = nil; target = nil
         editing = false; rendering = false; modeling = false; savedURL = nil
         appliedPocket = nil; pocket = nil; baseline = nil; settings = nil
@@ -812,19 +929,24 @@ struct Workshop: View {
                 active?.lid = draft.style
                 active?.clearance = draft.gap
             }
+            let meshes = preview, index = selected, point = surface
+            let isImport = attachment != nil && (!editing || draft.kind == .resize)
+            let geometry = isImport ? await Task.detached { GeometryBrief(meshes, selected:index, pick:point) }.value : nil
+            guard ready else { return }
             let context = WorkshopPrompt.Context(
                 title: String(title.prefix(180)), printerPreset: String(model.preferences.printerPreset.prefix(120)),
                 processPreset: String(model.preferences.printerProcess.prefix(120)),
                 materials: (attachment?.materials ?? []).prefix(12).map { String($0.prefix(64)) },
-                parts: preview.count, selected: part, activeDraft: active, process: editing || appliedPocket != nil ? nil : settings,
+                parts: preview.count, selected: part, activeDraft: active, process: editing || !fusionDrafts.isEmpty || appliedPocket != nil ? nil : settings,
                 imported: attachment != nil && (!editing || draft.kind == .resize),
                 fileName: attachment?.readableName,
                 partSummary: preview.prefix(24).map { String($0.name.prefix(70)) + " " + meshDimensions($0.bounds.max - $0.bounds.min) },
-                pocketMM: editing ? nil : pocket.map { [$0.width, $0.height] },
-                currentPocket: editing ? nil : appliedPocket)
+                pocketMM: editing || !fusionDrafts.isEmpty ? nil : pocket.map { [$0.width, $0.height] },
+                currentPocket: editing || !fusionDrafts.isEmpty ? nil : appliedPocket, geometry: geometry)
             let question = String(message.prefix(5000))
-            let reply = try await client.ask(question, context: context, turns: turns, image: copy, search: search, choice: choice)
-            let turn = WorkshopTurn(question: question, reply: reply, image: copy?.lastPathComponent, selection: part, sourceID: attachment?.id)
+            let relevant = turns.filter { $0.sourceID == nil || $0.sourceID == attachment?.id }
+            let reply = try await client.ask(question, context: context, turns: relevant, image: copy, search: search, choice: choice, meshes: meshes)
+            let turn = WorkshopTurn(question: question, reply: reply, image: copy?.lastPathComponent, selection: point?.label ?? part, sourceID: attachment?.id, meshKey: meshKey)
             guard ready else { return }
             turns.append(turn)
             message = ""; image = nil; answering = false
@@ -855,7 +977,9 @@ struct Workshop: View {
                     output = versions.appendingPathComponent("\(label) v\(n).3mf")
                 }
                 let file = output, parts = preview
-                if let source = attachment, !editing, appliedPocket != nil, let before = original.first, let after = parts.first {
+                if !fusionDrafts.isEmpty {
+                    try await Task.detached { try PrintMesh.write(parts, title: label, to: file) }.value
+                } else if let source = attachment, !editing, appliedPocket != nil, let before = original.first, let after = parts.first {
                     let archive = model.fileURL(source)
                     try await Task.detached { try PrintMesh.copyEditedProject(archive, to: file, original: before, changed: after) }.value
                 } else if let source = attachment, !editing, settings == baseline {

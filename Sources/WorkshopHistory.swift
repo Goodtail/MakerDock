@@ -19,12 +19,14 @@ struct WorkshopSession: Codable {
     var choice: WorkshopChoice?
     var pocket: PocketProposal?
     var explicitGeometry: Bool?
+    var fusionDrafts: [UUID]?
+    var surface: SurfacePoint?
 
     static let filename = "Session.json"
 
     func matchesDraft(_ other: Self?) -> Bool {
         guard let other else { return false }
-        return sourceID == other.sourceID && pocket == other.pocket && title == other.title && composer == other.composer && search == other.search &&
+        return fusionDrafts == other.fusionDrafts && surface == other.surface && sourceID == other.sourceID && pocket == other.pocket && title == other.title && composer == other.composer && search == other.search &&
             draft == other.draft && editing == other.editing && target == other.target &&
             selected == other.selected && settings == other.settings && modeling == other.modeling &&
             attachment == other.attachment && turns.last?.id == other.turns.last?.id &&

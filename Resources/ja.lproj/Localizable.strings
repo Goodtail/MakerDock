@@ -659,7 +659,7 @@
 
 "workshop.upload" = "ファイルとアップロード画面を開く。公開前にライセンスを確認してください。";
 
-"workshop.privacy" = "質問、最近の会話、プロジェクト名、ファイル名、形状の概要、プリンター、素材、添付写真を Codex に送ります。ウェブ検索は任意です。";
+"workshop.privacy" = "会話、ファイル名、モデル画像、寸法、断面、選択位置、プリンター、素材、添付写真を Codex に送ります。";
 
 "workshop.example" = "例「80 × 50 × 25 mm、壁厚2 mmのトレイを作って」";
 
@@ -781,3 +781,22 @@
 "edit.original" = "元の寸法";
 "edit.preview" = "入力値";
 "edit.sectionInfo" = "中心断面の内接円の直径と内部の高さです。積層ピッチや印刷誤差で変わります。";
+"cad.apply" = "Fusion で編集をプレビュー";
+"cad.pick" = "編集する面をクリックして指示を入力";
+"cad.undo" = "編集を戻す";
+"cad.export" = "元のファイルは保持されます。新しい 3MF は形状のみです。Studio で設定と一時停止を確認してください。";
+"cad.working" = "Fusion で編集結果を確認中…";
+"cad.plan" = "Fusion の編集案";
+"cad.invalid" = "対象や形状を確認できません。面と寸法を確認してください。";
+"cad.cut" = "切り取り";
+"cad.join" = "結合";
+"cad.intersect" = "交差";
+"cad.transform" = "変形";
+"cad.taper" = "テーパー";
+"cad.twist" = "ねじり";
+"cad.bend" = "曲げ";
+"cad.cylinder" = "円柱";
+"cad.box" = "直方体";
+"cad.sphere" = "球";
+"cad.copy" = "部品のコピー";
+"cad.profile" = "輪郭の押し出し";

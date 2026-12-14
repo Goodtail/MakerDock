@@ -2,7 +2,7 @@ import Foundation
 import PlateShelfCore
 import simd
 
-/// Only typed mesh data crosses this boundary. No file names, prompts, or generated scripts.
+/// Fixed programs exchange typed mesh data through a temporary directory. No chat text or original paths.
 enum FusionWorkshop {
     private final class LocalOnly: NSObject, URLSessionTaskDelegate {
         func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
@@ -16,7 +16,9 @@ enum FusionWorkshop {
         return URL(string: "http://127.0.0.1:\(port)/mcp")!
     }
 
-    static func run(_ mesh: PrintMesh? = nil, edit: PrintMesh? = nil, indices: [Int] = [], endpoint: URL) async throws -> PrintMesh? {
+    // All callers use bundled, fixed programs. No assistant text is executable.
+    static func execute(_ script: String?, endpoint: URL) async throws -> String {
+        guard endpoint == self.endpoint(endpoint.absoluteString) else { throw ShelfError.message(L("edit.fusionError")) }
         let config = URLSessionConfiguration.ephemeral
         config.httpShouldSetCookies = false
         config.connectionProxyDictionary = [:]
@@ -49,6 +51,22 @@ enum FusionWorkshop {
         let catalog = try await rpc("tools/list", [:], 2)
         guard let tools = catalog["tools"] as? [[String:Any]],
               tools.contains(where: { $0["name"] as? String == "fusion_mcp_execute" }) else { throw error }
+        guard let script else { return "" }
+        try Task.checkCancellation()
+        let result = try await rpc("tools/call", ["name":"fusion_mcp_execute","arguments":["featureType":"script","object":["language":"python","script":script]] as [String:Any]],3)
+        guard let content = result["content"] as? [[String:Any]], let text = content.first?["text"] as? String,
+              let envelope = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String:Any] else { throw error }
+        guard envelope["success"] as? Bool == true, let message = envelope["message"] as? String else {
+            let detail = envelope["error"] as? String ?? ""
+            if detail.contains("meshCombineFeatures") && detail.contains("AttributeError") { throw error }
+            throw ShelfError.message(L("cad.invalid"))
+        }
+        return message
+    }
+
+    static func run(_ mesh: PrintMesh? = nil, edit: PrintMesh? = nil, indices: [Int] = [], endpoint: URL) async throws -> PrintMesh? {
+        let error = ShelfError.message(L("edit.fusionError"))
+        if mesh == nil { _ = try await execute(nil, endpoint: endpoint) }
         guard let mesh else { return nil }
         guard mesh.vertices.count <= 60_000, mesh.indices.count <= 360_000,
               indices.allSatisfy({ mesh.vertices.indices.contains($0) && edit?.vertices.indices.contains($0) == true }) else { throw error }
@@ -75,11 +93,7 @@ enum FusionWorkshop {
             app.activeViewport.fit()
             print(json.dumps({'count':mesh.triangleCount,'points':[[round(v*10,5) for v in nodes[i].asArray()] for i in data['indices']]}))
         """
-        try Task.checkCancellation()
-        let result = try await rpc("tools/call", ["name":"fusion_mcp_execute","arguments":["featureType":"script","object":["language":"python","script":script]] as [String:Any]],3)
-        guard let content = result["content"] as? [[String:Any]], let text = content.first?["text"] as? String,
-              let envelope = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String:Any],
-              envelope["success"] as? Bool == true, let message = envelope["message"] as? String else { throw error }
+        let message = try await execute(script, endpoint: endpoint)
         struct Report: Decodable { var count: Int; var points: [[Float]] }
         let report = try JSONDecoder().decode(Report.self, from: Data(message.utf8))
         guard report.count == mesh.indices.count/3, report.points.count == indices.count else { throw error }

@@ -132,6 +132,8 @@ final class LibraryViewModel: ObservableObject {
         record.editing = false
         record.settings = nil
         record.pocket = nil
+        record.fusionDrafts = nil
+        record.surface = nil
         record.selected = nil
         record.target = nil
         record.modeling = true

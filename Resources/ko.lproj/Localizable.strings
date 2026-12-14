@@ -659,7 +659,7 @@
 
 "workshop.upload" = "파일과 업로드 화면 열기 · 게시 전 라이선스를 확인하세요";
 
-"workshop.privacy" = "보내면 질문과 최근 대화, 프로젝트명, 파일명과 형상 요약, 프린터·재료, 첨부 사진을 Codex와 공유합니다. 웹 검색은 선택 사항입니다.";
+"workshop.privacy" = "보내면 대화, 파일명, 모델 이미지·치수·단면과 선택 지점, 프린터·재료, 첨부 사진을 Codex와 공유합니다.";
 
 "workshop.example" = "예를 들어 “가로 80, 세로 50, 높이 25mm, 벽 두께 2mm 트레이를 만들어줘”라고 입력해 보세요.";
 
@@ -781,3 +781,22 @@
 "edit.original" = "원본";
 "edit.preview" = "입력값";
 "edit.sectionInfo" = "중심에 들어가는 원의 지름과 내부 높이입니다. 출력 시 층 높이와 공차에 따라 달라질 수 있습니다.";
+"cad.apply" = "Fusion에서 수정안 미리보기";
+"cad.pick" = "수정할 곳을 클릭하고 채팅에 요청하세요";
+"cad.undo" = "이전 단계";
+"cad.export" = "원본은 유지됩니다. 새 3MF에는 형상만 저장되므로 Studio에서 출력 설정과 일시정지를 다시 확인하세요.";
+"cad.working" = "Fusion에서 수정하고 결과를 검사하는 중…";
+"cad.plan" = "Fusion 수정안";
+"cad.invalid" = "대상이나 형상을 검증할 수 없습니다. 수정할 면과 치수를 다시 지정해 주세요.";
+"cad.cut" = "빼기";
+"cad.join" = "붙이기";
+"cad.intersect" = "겹친 부분만 남기기";
+"cad.transform" = "변형";
+"cad.taper" = "경사";
+"cad.twist" = "비틀기";
+"cad.bend" = "굽히기";
+"cad.cylinder" = "원통";
+"cad.box" = "직육면체";
+"cad.sphere" = "구";
+"cad.copy" = "부품 복제";
+"cad.profile" = "윤곽 돌출";

@@ -659,7 +659,7 @@
 
 "workshop.upload" = "Open file and upload form. Check the license before publishing.";
 
-"workshop.privacy" = "Sending shares the question, recent chat, project and file names, geometry summary, printer, materials and attached photo with Codex. Web search is optional.";
+"workshop.privacy" = "Sending shares the conversation, filenames, model views, dimensions, mesh sections, picked point, printer, materials and attached photo with Codex.";
 
 "workshop.example" = "Try “Make an 80 × 50 × 25 mm tray with 2 mm walls.”";
 
@@ -781,3 +781,22 @@
 "edit.original" = "Original";
 "edit.preview" = "Proposed";
 "edit.sectionInfo" = "The center section shows the inscribed diameter and inside height. Layer height and print tolerances affect the fit.";
+"cad.apply" = "Preview edit via Fusion";
+"cad.pick" = "Click a surface and describe your edit";
+"cad.undo" = "Undo edit";
+"cad.export" = "The original stays intact. The new 3MF contains geometry only. Check settings and pauses in Studio.";
+"cad.working" = "Editing and checking the result in Fusion…";
+"cad.plan" = "Fusion edit plan";
+"cad.invalid" = "Could not verify the target or geometry. Check the selected surface and dimensions.";
+"cad.cut" = "Cut";
+"cad.join" = "Join";
+"cad.intersect" = "Intersect";
+"cad.transform" = "Transform";
+"cad.taper" = "Taper";
+"cad.twist" = "Twist";
+"cad.bend" = "Bend";
+"cad.cylinder" = "Cylinder";
+"cad.box" = "Box";
+"cad.sphere" = "Sphere";
+"cad.copy" = "Part copy";
+"cad.profile" = "Extruded profile";
