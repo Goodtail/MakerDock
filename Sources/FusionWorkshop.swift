@@ -44,7 +44,7 @@ enum FusionWorkshop {
             return result
         }
         let hello = try await rpc("initialize", ["protocolVersion":"2025-06-18","capabilities":[String:String](),
-            "clientInfo":["name":"MakerDock","version":"0.1.3"]], 1)
+            "clientInfo":["name":"MakerDock","version":Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.1.4"]], 1)
         guard let info = hello["serverInfo"] as? [String:Any], let name = info["name"] as? String,
               name == "MCP Server Adapter" || name.localizedCaseInsensitiveContains("Fusion") else { throw error }
         _ = try await rpc("notifications/initialized", [:], nil)
@@ -58,7 +58,7 @@ enum FusionWorkshop {
               let envelope = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String:Any] else { throw error }
         guard envelope["success"] as? Bool == true, let message = envelope["message"] as? String else {
             let detail = envelope["error"] as? String ?? ""
-            if detail.contains("meshCombineFeatures") && detail.contains("AttributeError") { throw error }
+            if detail.contains("AttributeError") { throw error }
             throw ShelfError.message(L("cad.invalid"))
         }
         return message

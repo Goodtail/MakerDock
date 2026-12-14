@@ -26,7 +26,7 @@ def run(_context: str):
             if m.quadCount or m.polygonCount or not m.triangleCount or m.triangleCount>1500000:
                 raise ValueError('expected triangles')
             coords=m.nodeCoordinatesAsDouble
-            return ([[round(x*10,6) for x in coords[k:k+3]] for k in range(0,len(coords),3)],list(m.triangleNodeIndices))
+            return ([[x*10 for x in coords[k:k+3]] for k in range(0,len(coords),3)],list(m.triangleNodeIndices))
 
         def spin(p,i,j,a):
             c,s=math.cos(a),math.sin(a)
@@ -127,44 +127,26 @@ def run(_context: str):
             if out==v: raise ValueError('empty selection')
             return out
 
-        def volume(v,f):
-            total=0
-            ox,oy,oz=v[0]
-            for i in range(0,len(f),3):
-                a,b,c=(v[f[i+j]] for j in range(3))
-                total+=(a[0]-ox)*((b[1]-oy)*(c[2]-oz)-(c[1]-oy)*(b[2]-oz))
-                total+=(a[1]-oy)*((b[2]-oz)*(c[0]-ox)-(c[2]-oz)*(b[0]-ox))
-                total+=(a[2]-oz)*((b[0]-ox)*(c[1]-oy)-(c[0]-ox)*(b[1]-oy))
-            return abs(total/6)
-
-        touched=set()
-        for step in data['steps']:
-            key=step['part']
-            touched.add(key)
-            v,f=state[key]
-            action=step['action']
-            if action in ('join','cut','intersect'):
-                old=volume(v,f)
-                tv,tf=tool(step)
-                a,b=add(v,f),add(tv,tf)
-                ops=component.features.meshCombineFeatures
-                op=ops.createInput(a,[b])
-                types=adsk.fusion.MeshCombineOperationTypes
-                op.meshCombineOperationType={'cut':types.CutMeshCombineType,'join':types.JoinMeshCombineType,'intersect':types.IntersectMeshCombineType}[action]
-                ops.add(op)
-                if bodies.count!=1: raise ValueError('unexpected body count')
-                body=bodies.item(0)
-                result=read(body)
-                diff=volume(*result)-old
-                if (diff if action=='join' else -diff)<1e-6 or (action=='join' and diff>=volume(tv,tf)-1e-6):
-                    raise ValueError('tool missed target')
-            else:
-                body=add(deform(step,v),f)
-                result=read(body)
-            if len(result[0])>1500000 or len(result[1])>4500000: raise ValueError('mesh budget')
-            state[key]=result
+        # Create one tool or deformed body, or round-trip the final meshes.
+        # Boolean operations run in MakerDock, outside the Fusion document.
+        result=[]
+        def emit(key, geometry):
+            body=add(*geometry)
+            points,faces=read(body)
+            result.append(dict(id=key,vertices=points,indices=faces))
             body.deleteMe()
-        result=[dict(id=i,vertices=state[i][0],indices=state[i][1]) for i in sorted(touched)]
+
+        if data['steps']:
+            step,=data['steps']
+            key=step['part']
+            v,f=state[key]
+            if step['action'] in ('join','cut','intersect'):
+                emit(key,tool(step))
+            else:
+                emit(key,(deform(step,v),f))
+        else:
+            for key,geometry in state.items():
+                emit(key,geometry)
         with open(os.path.join(root,'result.json'),'x',encoding='utf8') as f:
             json.dump(result,f,allow_nan=False,separators=(',',':'))
         print('ok')

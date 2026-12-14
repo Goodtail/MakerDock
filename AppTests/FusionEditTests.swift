@@ -49,10 +49,25 @@ final class FusionEditTests: XCTestCase {
         XCTAssertFalse(restored.matchesDraft(draft))
     }
 
+    func testClosedBooleanResultsAndMissedCuts() throws {
+        func solid(_ shape: ShapeDraft, shift: SIMD3<Float> = .zero) throws -> FusionWorkshop.Body {
+            let mesh = try shape.render([], selection: nil)[0]
+            return .init(id: 1, vertices: mesh.vertices.map { $0 + shift }, indices: mesh.indices)
+        }
+        let base = try solid(ShapeDraft(kind: .box, x: 20, y: 20, z: 10))
+        let tool = try solid(ShapeDraft(kind: .box, x: 20, y: 20, z: 10), shift: [10, 0, 0])
+        let common = try FusionWorkshop.combine(base, tool, action: .intersect)
+        XCTAssertEqual(common.vertices.map(\.x).min(), 0)
+        XCTAssertEqual(common.vertices.map(\.x).max(), 10)
+        let distant = try solid(ShapeDraft(kind: .box), shift: [100, 0, 0])
+        XCTAssertThrowsError(try FusionWorkshop.combine(base, distant, action: .cut))
+    }
+
     func testBundledFusionProgram() throws {
         let url = try XCTUnwrap(Bundle.main.url(forResource:"FusionEdit",withExtension:"txt"))
         let script = try String(contentsOf:url,encoding:.utf8)
-        XCTAssertTrue(script.contains("meshCombineFeatures"))
+        XCTAssertFalse(script.contains("meshCombineFeatures"))
+        XCTAssertTrue(script.contains("addByTriangleMeshData"))
         XCTAssertFalse(script.contains("activeDocument"))
         XCTAssertFalse(script.contains("exec("))
     }

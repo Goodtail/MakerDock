@@ -2,6 +2,9 @@ name: makerdock-desktop
 options:
   developmentLanguage: ko
 packages:
+  Euclid:
+    url: https://github.com/nicklockwood/Euclid.git
+    exactVersion: 0.10.12
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle
     exactVersion: 2.11.0
@@ -44,6 +47,7 @@ targets:
       - path: THIRD_PARTY_NOTICES.md
         buildPhase: resources
     dependencies:
+      - package: Euclid
       - package: Sparkle
       - package: PlateShelfCore
     settings:

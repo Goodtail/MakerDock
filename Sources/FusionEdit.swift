@@ -1,4 +1,5 @@
 import Foundation
+import Euclid
 import PlateShelfCore
 import simd
 
@@ -168,7 +169,7 @@ struct GeometryBrief: Encodable {
 }
 
 extension FusionWorkshop {
-    private struct Body: Codable {
+    struct Body: Codable {
         var id: Int
         var vertices: [SIMD3<Float>]
         var indices: [UInt32]
@@ -177,13 +178,109 @@ extension FusionWorkshop {
 
     static func edit(_ parts: [PrintMesh], plan: FusionPlan, endpoint: URL) async throws -> [PrintMesh] {
         guard plan.valid(Set(parts.indices.map { $0+1 })) else { throw ShelfError.message(L("cad.invalid")) }
-        let ids = plan.targets.union(plan.steps.compactMap(\.copyPart))
-        let input = ids.sorted().map { i in Body(id:i,vertices:parts[i-1].vertices,indices:parts[i-1].indices) }
+        let error = ShelfError.message(L("cad.invalid"))
+        var result = parts
+        func body(_ id: Int) -> Body {
+            let part = result[id - 1]
+            return Body(id: id, vertices: part.vertices, indices: part.indices)
+        }
+        for step in plan.steps {
+            try Task.checkCancellation()
+            let source = body(step.part)
+            var input = [source]
+            if let copy = step.copyPart, copy != step.part { input.append(body(copy)) }
+            let response = try await exchange(input, steps: [step], endpoint: endpoint)
+            guard response.count == 1, let tool = response.first, tool.id == step.part else { throw error }
+            let output = step.boolean ? try combine(source, tool, action: step.action) : tool
+            if !step.boolean { try verify(vertices: output.vertices, indices: output.indices) }
+            result[step.part - 1].vertices = output.vertices
+            result[step.part - 1].indices = output.indices
+        }
+        guard result.reduce(0,{ $0 + max($1.vertices.count,$1.indices.count/3) }) <= 1_500_000 else {
+            throw CocoaError(.fileReadTooLarge)
+        }
+        let bodies = try await exchange(plan.targets.sorted().map(body), steps: [], endpoint: endpoint)
+        guard bodies.count == plan.targets.count, Set(bodies.map(\.id)) == plan.targets else { throw error }
+        for output in bodies {
+            let i = output.id - 1
+            try verify(vertices: output.vertices, indices: output.indices)
+            guard output.indices == result[i].indices,
+                  output.vertices.count == result[i].vertices.count,
+                  zip(output.vertices, result[i].vertices).allSatisfy({ simd_distance($0, $1) < 0.002 }),
+                  output.indices != parts[i].indices || output.vertices != parts[i].vertices else { throw error }
+            result[i].vertices = output.vertices
+        }
+        return result
+    }
+
+    static func combine(_ source: Body, _ tool: Body, action: FusionStep.Action) throws -> Body {
+        try verify(vertices: source.vertices, indices: source.indices)
+        try verify(vertices: tool.vertices, indices: tool.indices)
+        do {
+            return try boolean(source, tool, action: action, mergeFaces: false)
+        } catch is ShelfError {
+            // A cap fan can leave sliver triangles along a curved cut. Retry
+            // with coplanar faces merged, keeping the same validation criteria.
+            try Task.checkCancellation()
+            return try boolean(source, tool, action: action, mergeFaces: true)
+        }
+    }
+
+    private static func boolean(_ source: Body, _ tool: Body, action: FusionStep.Action, mergeFaces: Bool) throws -> Body {
+        let error = ShelfError.message(L("cad.invalid"))
+        func solid(_ input: Body) throws -> Mesh {
+            // Suppress trigonometric noise at axis-aligned edges before splitting faces.
+            func snap(_ value: Float) -> Double { (Double(value) * 100_000).rounded() / 100_000 }
+            let points = input.vertices.map { Vector(snap($0.x), snap($0.y), snap($0.z)) }
+            var polygons: [Polygon] = []
+            for i in stride(from: 0, to: input.indices.count, by: 3) {
+                let vertices = (i..<(i+3)).map { points[Int(input.indices[$0])] }
+                guard let face = Polygon(vertices) else { throw error }
+                polygons.append(face)
+            }
+            let mesh = mergeFaces ? Mesh(polygons).detessellate(isCancelled: { Task.isCancelled }) : Mesh(polygons)
+            return mesh.signedVolume < 0 ? mesh.inverted() : mesh
+        }
+        let a = try solid(source), b = try solid(tool)
+        let cancelled: @Sendable () -> Bool = { Task.isCancelled }
+        let output: Mesh
+        switch action {
+        case .join: output = a.union(b, isCancelled: cancelled)
+        case .cut: output = a.subtracting(b, isCancelled: cancelled)
+        case .intersect: output = a.intersection(b, isCancelled: cancelled)
+        default: throw error
+        }
+        try Task.checkCancellation()
+        let delta = output.signedVolume - a.signedVolume
+        guard action == .join ? (delta > 1e-6 && delta < b.signedVolume - 1e-6) : delta < -1e-6 else { throw error }
+        let faces = output.makeWatertight(isCancelled: cancelled).triangulate(isCancelled: cancelled).polygons
+        try Task.checkCancellation()
+        guard faces.count <= 1_500_000 else { throw CocoaError(.fileReadTooLarge) }
+        var lookup: [SIMD3<Float>: UInt32] = [:]
+        var body = Body(id: source.id, vertices: [], indices: [])
+        for face in faces {
+            guard face.vertices.count == 3 else { throw error }
+            for vertex in face.vertices {
+                let p = vertex.position
+                let v = SIMD3(Float(p.x), Float(p.y), Float(p.z))
+                if lookup[v] == nil {
+                    lookup[v] = UInt32(body.vertices.count)
+                    body.vertices.append(v)
+                }
+                guard let index = lookup[v] else { throw error }
+                body.indices.append(index)
+            }
+        }
+        try verify(vertices: body.vertices, indices: body.indices)
+        return body
+    }
+
+    private static func exchange(_ input: [Body], steps: [FusionStep], endpoint: URL) async throws -> [Body] {
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appendingPathComponent("MakerDock-" + UUID().uuidString)
         try fm.createDirectory(at:root,withIntermediateDirectories:false,attributes:[.posixPermissions:0o700])
         defer { try? fm.removeItem(at:root) }
-        let data = try JSONEncoder().encode(Input(bodies:input,steps:plan.steps))
+        let data = try JSONEncoder().encode(Input(bodies:input,steps:steps))
         guard data.count <= 128_000_000 else { throw CocoaError(.fileReadTooLarge) }
         try data.write(to:root.appendingPathComponent("input.json"),options:.atomic)
         guard let program = Bundle.main.url(forResource:"FusionEdit",withExtension:"txt") else { throw CocoaError(.fileNoSuchFile) }
@@ -201,22 +298,7 @@ extension FusionWorkshop {
         guard flags.isSymbolicLink == false, flags.isRegularFile == true, (flags.fileSize ?? Int.max) <= 160_000_000 else {
             throw CocoaError(.fileReadCorruptFile)
         }
-        let bodies = try JSONDecoder().decode([Body].self,from:Data(contentsOf:output))
-        guard bodies.count == plan.targets.count, Set(bodies.map(\.id)) == plan.targets else {
-            throw ShelfError.message(L("cad.invalid"))
-        }
-        var result = parts
-        for body in bodies {
-            let i = body.id-1
-            try verify(vertices:body.vertices, indices:body.indices)
-            guard body.indices != parts[i].indices || body.vertices != parts[i].vertices else { throw ShelfError.message(L("cad.invalid")) }
-            result[i].vertices = body.vertices
-            result[i].indices = body.indices
-        }
-        guard result.reduce(0,{ $0 + max($1.vertices.count,$1.indices.count/3) }) <= 1_500_000 else {
-            throw CocoaError(.fileReadTooLarge)
-        }
-        return result
+        return try JSONDecoder().decode([Body].self,from:Data(contentsOf:output))
     }
 
     static func verify(vertices: [SIMD3<Float>], indices: [UInt32]) throws {

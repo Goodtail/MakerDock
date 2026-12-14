@@ -34,6 +34,15 @@ final class LiveFusionProbe: XCTestCase {
         XCTAssertEqual(read[0].indices,edited[0].indices)
     }
 
+    func testRoundCutWithCoplanarCaps() async throws {
+        let meshes = try ShapeDraft(kind: .cylinder, x: 48, y: 48, z: 12).render([], selection: nil)
+        let plan = FusionPlan(steps: [
+            .init(action: .cut, part: 1, tool: .cylinder, center: [10,0,6], size: [6,6,16])
+        ])
+        let result = try await FusionWorkshop.edit(meshes, plan: plan, endpoint: FusionWorkshop.endpoint(nil))
+        XCTAssertEqual(result.first?.bounds.max.z, 12)
+    }
+
     @MainActor func testInstructionsThroughChatAndFusion() async throws {
         let client = WorkshopClient()
         await client.check()

@@ -14,16 +14,16 @@ Drop a 3MF, STL, triangle or quad OBJ, or photo into the conversation. You can a
 
 Paste a MakerWorld model or profile link and send it. MakerDock checks the library for a unique match. If needed, choose the matching download on the site within ten minutes. The app can attach the result when the page and requested profile are identifiable. Otherwise choose the file under Recent models. Supported direct 3MF links download on send. Only send the remaining instructions once the intended file is attached.
 
-## Edit an imported mesh with Fusion in development build 29
+## Edit an imported mesh with Fusion
 
 1. Select a part from the list or click a surface on the preview. A yellow dot marks the point. Ask for the change in your own words. You can also name a part in the request.
 2. MakerDock provides dimensions, the selected coordinates and normal, sampled cross sections and, when available, two views rendered from the mesh. The assistant can request more sections in two rounds. Check the proposed part numbers, positions and sizes before applying.
-3. Choose **Preview edit via Fusion**. MakerDock runs a fixed program through the local Fusion MCP server in a temporary document. It checks the returned mesh for invalid triangles, open edges and inconsistent winding, writes a draft in the project’s Workshop/Drafts folder, then reads it back. Other parts retain their coordinates. Use **Undo edit** to step back, or ask for another change on the current preview.
+3. Choose **Preview edit via Fusion**. Enable the [Fusion desktop MCP server](https://help.autodesk.com/cloudhelp/ENU/ADSKMCP-FusionDesktopMcp/files/ADSKMCP_FusionDesktopMcp_connecting_to_the_fusion_mcp_server_html.html) first. A fixed script builds tool meshes and deforms parts in temporary Fusion documents. MakerDock performs cuts, joins and intersections locally with Euclid, then checks the final geometry through Fusion. It checks the returned mesh for invalid triangles, open edges and inconsistent winding, writes a draft in the project’s Workshop/Drafts folder, then reads it back. Other parts retain their coordinates. Use **Undo edit** to step back, or ask for another change on the current preview.
 4. Save a new version or open it in Bambu Studio. The general editor exports geometry only. Review plate placement, materials, supports, colors, layer pauses and slicer settings. Re-slice before printing.
 
 For example, select a tray rim and ask to extend the walls upward by 5 mm while leaving the bottom in place. Or click the side and describe the width, height and depth of a cable slot. Combine cuts, joins, intersections, extruded outlines, copied parts, transforms and regional deformations in a plan of up to 32 steps.
 
-This edits triangle meshes. It cannot recover the original parametric features. Very dense meshes, open surfaces, tangent cuts and self-intersections can fail or require repair. Local deformations need vertices in the selected region. Only the first 64 parts and an explicitly selected part are described to the assistant. Automatic images require Metal and fewer than 600,000 visible triangles. The [Fusion mesh boolean API](https://help.autodesk.com/cloudhelp/ENU/Fusion-360-API/files/fusion_MeshCombineFeatures_createInput.htm) is in preview. Keep this integration in development builds until Autodesk releases the API.
+This edits triangle meshes. It cannot recover the original parametric features. Very dense meshes, open surfaces, tangent cuts and self-intersections can fail or require repair. Local deformations need vertices in the selected region. Only the first 64 parts and an explicitly selected part are described to the assistant. Automatic images require Metal and fewer than 600,000 visible triangles. Mesh operations require a closed solid. If verification fails, try using a repaired mesh or changing the overlap between parts.
 
 ## Optional recess measurement
 
