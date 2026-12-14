@@ -62,7 +62,7 @@ public struct InsertPocket: Sendable {
     }
 
     public func resized(_ part: PrintMesh, width newWidth: Float, depth: Float) throws -> PrintMesh {
-        guard (0.5...width).contains(newWidth), (0.4...height).contains(depth),
+        guard newWidth >= 0.5, newWidth <= width, depth >= 0.4, depth <= height,
               indices.allSatisfy({ part.vertices.indices.contains($0) }) else { throw LibraryError.invalidSettings }
         var result = part
         for i in indices {

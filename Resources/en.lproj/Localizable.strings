@@ -659,7 +659,7 @@
 
 "workshop.upload" = "Open file and upload form. Check the license before publishing.";
 
-"workshop.privacy" = "Sending shares your prompt, recent chat, project name, printer, materials, dimensions and selected photo with Codex. Enable MakerWorld for web search.";
+"workshop.privacy" = "Sending shares the question, recent chat, project and file names, geometry summary, printer, materials and attached photo with Codex. Web search is optional.";
 
 "workshop.example" = "Try “Make an 80 × 50 × 25 mm tray with 2 mm walls.”";
 
@@ -763,3 +763,21 @@
 "update.auto" = "Check for updates daily";
 "update.download" = "Download automatically and install when quitting";
 "update.note" = "Updates come from GitHub. You may be asked to approve installation.";
+"edit.attach" = "Attach a 3MF, STL, OBJ or photo";
+"edit.chooseProfile" = "Select a profile on MakerWorld";
+"edit.detach" = "Detach model";
+"edit.empty" = "Attach a model or choose a shape below.";
+"edit.find" = "Search models or filenames";
+"edit.fusionError" = "Could not verify the mesh in Fusion. Enable the MCP server in Fusion preferences or use the local preview.";
+"edit.invalid" = "Enter a diameter and height within the original recess, in mm.";
+"edit.linkHint" = "No unique match. Download the matching profile on MakerWorld to attach it to this chat.";
+"edit.parts" = "parts";
+"edit.pocket" = "Insert pocket";
+"edit.preserve" = "A new 3MF keeps the pocket roof and project settings. Check the slice before printing.";
+"edit.recent" = "Recent models";
+"edit.search" = "Web search";
+"edit.single" = "Attach one model link at a time.";
+"edit.section" = "Cross section";
+"edit.original" = "Original";
+"edit.preview" = "Proposed";
+"edit.sectionInfo" = "The center section shows the inscribed diameter and inside height. Layer height and print tolerances affect the fit.";

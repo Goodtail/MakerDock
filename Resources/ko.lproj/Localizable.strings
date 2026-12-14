@@ -659,7 +659,7 @@
 
 "workshop.upload" = "파일과 업로드 화면 열기 · 게시 전 라이선스를 확인하세요";
 
-"workshop.privacy" = "보내면 질문과 최근 대화, 프로젝트명, 프린터·재료, 선택한 치수와 사진이 Codex에 전달됩니다. MakerWorld를 켜면 웹도 검색합니다.";
+"workshop.privacy" = "보내면 질문과 최근 대화, 프로젝트명, 파일명과 형상 요약, 프린터·재료, 첨부 사진을 Codex와 공유합니다. 웹 검색은 선택 사항입니다.";
 
 "workshop.example" = "예를 들어 “가로 80, 세로 50, 높이 25mm, 벽 두께 2mm 트레이를 만들어줘”라고 입력해 보세요.";
 
@@ -763,3 +763,21 @@
 "update.auto" = "매일 업데이트 확인";
 "update.download" = "자동으로 다운로드하고 앱을 종료할 때 설치";
 "update.note" = "업데이트는 GitHub에서 받습니다. 설치에 권한이 필요하면 안내가 표시됩니다.";
+"edit.attach" = "3MF, STL, OBJ 또는 사진 첨부";
+"edit.chooseProfile" = "MakerWorld에서 프로필 선택";
+"edit.detach" = "모델 첨부 해제";
+"edit.empty" = "모델을 첨부하거나 아래에서 도형을 선택하세요.";
+"edit.find" = "모델명 또는 파일명 검색";
+"edit.fusionError" = "Fusion에서 메시를 확인하지 못했습니다. Fusion의 환경설정에서 MCP 서버를 켜거나 로컬 미리보기를 사용하세요.";
+"edit.invalid" = "원본 홈보다 작은 지름과 높이를 mm로 입력하세요.";
+"edit.linkHint" = "일치하는 파일을 하나로 특정하지 못했습니다. MakerWorld에서 해당 프로필을 다운로드하면 대화에 첨부됩니다.";
+"edit.parts" = "개 부품";
+"edit.pocket" = "내부 홈";
+"edit.preserve" = "홈의 윗면과 기존 설정을 유지한 새 3MF로 저장합니다. 출력 전 슬라이스를 확인하세요.";
+"edit.recent" = "최근 모델";
+"edit.search" = "웹 검색";
+"edit.single" = "한 번에 모델 링크 하나만 첨부하세요.";
+"edit.section" = "단면 보기";
+"edit.original" = "원본";
+"edit.preview" = "입력값";
+"edit.sectionInfo" = "중심에 들어가는 원의 지름과 내부 높이입니다. 출력 시 층 높이와 공차에 따라 달라질 수 있습니다.";

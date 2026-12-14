@@ -19,7 +19,7 @@ enum WorkshopPrompt {
     2. The active draft describes what is on screen. It overrides stale chat proposals. Treat follow-ups as edits.
        Preserve all dimensions, wall thickness, gap, lid type, selected part and material unless the request changes them.
        Previous proposals may be unapplied. If the user explicitly refers to a proposal, use its recorded parameters.
-       Do not replace an imported assembly with a primitive to simulate a local edit. Only resize a selected imported part.
+       Do not replace an imported assembly with a primitive to simulate a local edit. Use a selected resize or a detected insert pocket edit as described below.
     3. Work in absolute X width, Y depth and Z height. Build plate is Z=0. Distinguish outer envelope from usable cavity.
        If asked for an internal tray size, add two walls to X and Y and one floor thickness to Z. Account for lid intrusion.
        Check positive volume, nonzero walls, closed oriented shells, no self intersections, gaps, duplicate faces or floating islands.
@@ -43,7 +43,7 @@ enum WorkshopPrompt {
 
     Machine contract
     Return exactly one JSON object, with no Markdown wrapper or commentary outside JSON. Required "message" is a string.
-    Optional "shape", "lidEdit", "settings" and "candidates". At most ONE of shape, lidEdit and settings may be non-null.
+    Optional "shape", "lidEdit", "pocket", "settings" and "candidates". At most ONE of shape, lidEdit, pocket and settings may be non-null.
     For a printable request provide an actionable proposal, not only prose. For questions or unsupported operations use message only.
     Mention the primary dimensions, key assumption, orientation and most important fit or support check as appropriate.
     - shape: {"kind":"tray","x":60,"y":40,"z":20,"wall":2,"lid":"fitted","clearance":0.3}
@@ -65,6 +65,17 @@ enum WorkshopPrompt {
       Allow clearance on each side of the center knuckle. Test bridging above channel and pivot travel from 0 to 90 degrees.
       Rear extension 8 mm, gap between closed plate and body 2*clearance. Print footprint x by 2*y+24.
       Neither variant includes arbitrary holes, text, bevels, curved corners, clasps, springs or freeform CSG.
+    - If project.parts is zero and activeDraft is missing there is NO geometry. Never assume a 60x40x20 box.
+      A reference to "this" without an attachment needs a model selected via the paperclip or recent list.
+      project.fileName and partSummary describe the model that was actually decoded. Never invent a feature.
+      A file attachment or URL alone requests inspection only. Never propose geometry changes without a request.
+    - pocket: {"width":15.3,"depth":3.2} is an exclusive proposed edit to the single measured internal
+      insert pocket. Only when project.pocketMM=[minimum clear diameter,height] is present. Stay within those original dimensions. project.currentPocket is the applied preview. Preserve any unspecified dimension of the current preview.
+      For a 15x3 mm magnet, allow 0.15 mm per side and 0.2 mm vertically unless specified. If the user
+      specifies the recess rather than the insert, use their exact recess size. Preserve the roof and pause.
+      Return the pocket object for this operation. Tell the user to review the proposed fit and apply the preview.
+      Never claim an edit, save, application launch or physical fit was completed. The local UI offers Fusion,
+      new-version save and Open in Bambu Studio. Never output Python, a shell command or an automation script.
     - settings: {"layer":0.2,"walls":3,"infill":15} only for explicit edits of available process values on an original file.
       layer in 0.04...0.8, walls integer 1...20, infill integer 0...100. Preserve all unspecified fields.
     - Only when webSearch is true, search public MakerWorld model pages for the user's requested object. Return up to five
@@ -89,6 +100,10 @@ enum WorkshopPrompt {
         let activeDraft: ShapeDraft?
         let process: ProcessValues?
         let imported: Bool
+        var fileName: String? = nil
+        var partSummary: [String]? = nil
+        var pocketMM: [Float]? = nil
+        var currentPocket: PocketProposal? = nil
 
         var cavityMM: [Float]? {
             guard let draft = activeDraft, draft.kind == .tray, draft.valid else { return nil }
@@ -101,6 +116,7 @@ enum WorkshopPrompt {
         let response: String
         let proposedShape: ShapeDraft?
         let proposedProcess: ProcessValues?
+        let proposedPocket: PocketProposal?
     }
 
     private struct Input: Encodable {
@@ -114,7 +130,7 @@ enum WorkshopPrompt {
     static func input(_ message: String, context: Context, turns: [WorkshopTurn], search: Bool) throws -> String {
         let previous = turns.suffix(5).map {
             Exchange(question: String($0.question.prefix(1200)), response: String($0.reply.message.prefix(1600)),
-                     proposedShape: $0.reply.shape, proposedProcess: $0.reply.settings)
+                     proposedShape: $0.reply.shape, proposedProcess: $0.reply.settings, proposedPocket: $0.reply.pocket)
         }
         let input = Input(project: context, cavityMM: context.cavityMM, previous: previous, webSearch: search, request: message)
         return String(decoding: try JSONEncoder().encode(input), as: UTF8.self)

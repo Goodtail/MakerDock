@@ -86,6 +86,7 @@ struct WorkshopReply: Codable {
         let clearance: Float?
     }
     var message: String
+    var pocket: PocketProposal?
     var lidEdit: LidEdit?
     var shape: ShapeDraft?
     var settings: ProcessValues?
@@ -94,6 +95,12 @@ struct WorkshopReply: Codable {
         guard let a = text.firstIndex(of: "{"), let b = text.lastIndex(of: "}"), a < b, text.utf8.count < 64_000 else { throw ShelfError.message(L("workshop.retry")) }
         var reply = try JSONDecoder().decode(Self.self, from: Data(text[a...b].utf8))
         reply.candidates = Array((reply.candidates ?? []).filter { $0.page != nil }.prefix(5))
+        if let pocket = reply.pocket {
+            guard context?.imported == true, pocket.valid(for: context?.pocketMM),
+                  reply.shape == nil, reply.lidEdit == nil, reply.settings == nil else {
+                throw ShelfError.message(L("edit.invalid"))
+            }
+        }
         if let edit = reply.lidEdit {
             guard reply.shape == nil, reply.settings == nil,
                   var current = context?.activeDraft, current.kind == .tray else { throw ShelfError.message(L("workshop.invalid")) }

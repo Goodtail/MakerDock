@@ -6,6 +6,7 @@ struct WorkshopTurn: Codable, Identifiable {
     var reply: WorkshopReply
     var image: String?
     var selection: String?
+    var sourceID: String?
 }
 
 @MainActor final class WorkshopClient: ObservableObject {
@@ -143,6 +144,28 @@ struct WorkshopTurn: Codable, Identifiable {
             modelListFailed = true
         } catch is CancellationError { return }
         catch { modelListFailed = true }
+    }
+
+    static func fusionEndpoint() async -> URL {
+        let fm = FileManager.default
+        let paths = [fm.homeDirectoryForCurrentUser.path + "/.local/bin/codex", "/opt/homebrew/bin/codex", "/usr/local/bin/codex", "/Applications/Codex.app/Contents/Resources/codex"]
+        guard let path = paths.first(where: { fm.isExecutableFile(atPath: $0) }) else { return FusionWorkshop.endpoint(nil) }
+        return await Task.detached {
+            let task = Process()
+            task.executableURL = URL(fileURLWithPath: path)
+            task.arguments = ["mcp","get","fusion","--json"]
+            task.currentDirectoryURL = fm.homeDirectoryForCurrentUser
+            let pipe = Pipe()
+            task.standardOutput = pipe
+            task.standardError = FileHandle.nullDevice
+            guard (try? task.run()) != nil else { return FusionWorkshop.endpoint(nil) }
+            for _ in 0..<35 where task.isRunning { try? await Task.sleep(nanoseconds: 100_000_000) }
+            guard !task.isRunning else { task.terminate(); return FusionWorkshop.endpoint(nil) }
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            let info = try? JSONSerialization.jsonObject(with: data) as? [String:Any]
+            let config = info?["transport"] as? [String:Any]
+            return FusionWorkshop.endpoint(config?["url"] as? String)
+        }.value
     }
 
     func loadModels() async {

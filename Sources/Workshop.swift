@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 struct WorkshopProject: Identifiable {
     let id = UUID()
-    let source: ShelfItem?
+    var source: ShelfItem?
     var directory: URL?
     var separate = false
 }
@@ -14,6 +14,17 @@ struct Workshop: View {
     let project: WorkshopProject
     @StateObject private var client = WorkshopClient()
     @State private var title = ""
+    @State private var attachment: ShelfItem?
+    @State private var pocket: InsertPocket?
+    @State private var appliedPocket: PocketProposal?
+    @State private var fusionEndpoint = FusionWorkshop.endpoint(nil)
+    @State private var hasFusion = false
+    @State private var showingSection = false
+    @State private var choosingRecent = false
+    @State private var attaching = false
+    @State private var pendingPage: URL?
+    @State private var manualWidth: Float = 0
+    @State private var manualDepth: Float = 0
     @State private var directory: URL?
     @State private var modeling = false
     @State private var choice = WorkshopChoice()
@@ -47,7 +58,7 @@ struct Workshop: View {
     @State private var issue: String?
     @State private var renderTask: Task<Void, Never>?
     @State private var rendering = false
-    private var locked: Bool { saving || loading || answering || readOnly }
+    private var locked: Bool { saving || loading || answering || readOnly || attaching }
     private var selectionText: String? {
         guard let selected, preview.indices.contains(selected) else { return nil }
         let part = preview[selected], b = part.bounds
@@ -79,12 +90,31 @@ struct Workshop: View {
             }
         }.background(Design.canvas).foregroundStyle(Design.ink)
             .task { await prepare() }
+            .task { await probeFusion() }
+            .sheet(isPresented: $showingSection) {
+                if let pocket {
+                    PocketSection(original: pocket, proposed: PocketProposal(width: manualWidth, depth: manualDepth))
+                }
+            }
+            .sheet(isPresented: $choosingRecent) {
+                RecentWorkshopFiles(model: model) { file in
+                    choosingRecent = false
+                    Task { await attachItem(file) }
+                }
+            }
+            .dropDestination(for: URL.self) { urls, _ in
+                guard !locked, urls.count == 1, let url = urls.first else { return false }
+                if url.isFileURL { accept(url) }
+                else if !WorkshopFiles.links(url.absoluteString).isEmpty { message += " " + url.absoluteString }
+                else { return false }
+                return true
+            }
             .task { await client.loadModels() }
             .onChange(of: choice) { _ in changed() }
             .onChange(of: settings) { _ in savedURL = nil; changed() }
             .onChange(of: draft) { _ in if !loading { render() }; changed() }
             .onChange(of: editing) { _ in changed() }
-            .onChange(of: message) { _ in changed() }
+            .onChange(of: message) { _ in pendingPage = nil; changed() }
             .onChange(of: title) { _ in changed() }
             .onChange(of: image) { _ in changed() }
             .onChange(of: search) { _ in changed() }
@@ -131,7 +161,7 @@ struct Workshop: View {
                               hinge: hasLid && assembled && draft.style == .hinged ? draft.hingeAxis : nil, angle: angle)
                         .id(revision.uuidString + String(assembled))
                 }
-                else { Text(L("mesh.failed")) }
+                else { Text(L("edit.empty")).foregroundStyle(Design.secondary) }
             }.clipShape(RoundedRectangle(cornerRadius: 18))
             HStack {
                 Text(selectionText ?? L("mesh.help")).lineLimit(1).font(.callout)
@@ -149,7 +179,9 @@ struct Workshop: View {
                 }
                 Spacer()
                 Button(L("workshop.reset")) {
-                    editing = false; selected = nil; target = nil; settings = baseline
+                    editing = false; selected = original.count == 1 ? 0 : nil; target = nil; settings = baseline; appliedPocket = nil
+                    if let pocket { manualWidth = pocket.width; manualDepth = pocket.height }
+                    changed()
                     renderTask?.cancel(); rendering = false; preview = original; revision = UUID(); savedURL = nil
                 }.disabled(original.isEmpty)
             }.disabled(locked)
@@ -163,7 +195,24 @@ struct Workshop: View {
                 }.disabled(locked)
             }
             if editing && draft.kind == .tray { caseControls }
-            if !editing, let values = Binding($settings) {
+            if !editing, let pocket {
+                HStack {
+                    Text(L("edit.pocket"))
+                    field("Ø", $manualWidth)
+                    field("↕", $manualDepth)
+                    Button(L("workshop.apply")) { Task { await applyPocket(PocketProposal(width: manualWidth, depth: manualDepth), fusion: false) } }
+                }.disabled(locked)
+                HStack {
+                    Text(PocketProposal(width: pocket.width, depth: pocket.height).label + (appliedPocket.map { " → " + $0.label } ?? ""))
+                        .font(.caption).foregroundStyle(Design.secondary).textSelection(.enabled)
+                    Spacer()
+                    Button(L("edit.section")) { showingSection = true }.buttonStyle(.link)
+                    Button("Fusion") {
+                        Task { await applyPocket(PocketProposal(width: manualWidth, depth: manualDepth), fusion: true) }
+                    }.disabled(locked)
+                }
+            }
+            if !editing, appliedPocket == nil, let values = Binding($settings) {
                 HStack {
                     Text(L("workshop.layer"))
                     TextField("mm", value: values.layer, format: .number).frame(width: 55)
@@ -174,7 +223,7 @@ struct Workshop: View {
                     Text("%")
                 }.textFieldStyle(.roundedBorder).disabled(locked)
             }
-            Text(L(!editing && settings != nil ? "workshop.processHint" : "workshop.exportHint")).font(.caption).foregroundStyle(.secondary)
+            Text(L(appliedPocket != nil ? "edit.preserve" : (!editing && settings != nil ? "workshop.processHint" : "workshop.exportHint"))).font(.caption).foregroundStyle(.secondary)
             HStack {
                 Button(L("workshop.save")) { Task { await save(open: false) } }.buttonStyle(WorkspaceButton(kind: .outline))
                 Button(L("studio.open")) { Task { await save(open: true) } }.buttonStyle(WorkspaceButton(kind: .primary))
@@ -262,14 +311,14 @@ struct Workshop: View {
 
     private var chat: some View {
         VStack(spacing: 14) {
-            if turns.isEmpty && !answering {
+            if turns.isEmpty && !answering && attachment == nil {
                 Spacer()
                 welcome
             } else {
                 transcript
             }
             composer
-            if turns.isEmpty && !answering {
+            if turns.isEmpty && !answering && attachment == nil {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 10) { suggestions }.fixedSize()
                     VStack(spacing: 7) { suggestions }
@@ -308,10 +357,16 @@ struct Workshop: View {
                                     }.buttonStyle(.link)
                                 }
                             }
-                            if let proposal = turn.reply.settings, !editing, settings != nil {
+                            if let plan = turn.reply.pocket, turn.sourceID == attachment?.id, !editing, pocket != nil {
+                                HStack {
+                                    Button(L("workshop.apply") + " · " + plan.label) { Task { await applyPocket(plan, fusion: false) } }
+                                    Button("Fusion") { Task { await applyPocket(plan, fusion: true) } }
+                                }.disabled(locked)
+                            }
+                            if let proposal = turn.reply.settings, !editing, settings != nil, turn.sourceID == attachment?.id, appliedPocket == nil {
                                 Button(L("workshop.apply") + " · " + String(format: "%.2f mm · %d · %d%%", proposal.layer, proposal.walls, proposal.infill)) { modeling = true; settings = proposal }.disabled(locked)
                             }
-                            if let shape = turn.reply.shape {
+                            if let shape = turn.reply.shape, turn.sourceID == attachment?.id {
                                 Button { modeling = true; apply(shape) } label: {
                                     Label(L("workshop.apply") + (shape.style == .open ? "" : " · " + L("case." + shape.style.rawValue)) + " · " + meshDimensions(shape.dimensions), systemImage: "cube")
                                 }.buttonStyle(WorkspaceButton(kind: .accent)).disabled(locked)
@@ -334,6 +389,23 @@ struct Workshop: View {
 
     private var composer: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if attaching { ProgressView().controlSize(.small) }
+            if let attachment {
+                HStack {
+                    ModelImage(url: model.imageURL(attachment)).frame(width: 38, height: 38)
+                    VStack(alignment: .leading) {
+                        Text(attachment.readableName).lineLimit(1).truncationMode(.middle)
+                        Text("\(original.count) " + L("edit.parts") + (pocket.map { " · " + L("edit.pocket") + " " + PocketProposal(width: $0.width, depth: $0.height).label } ?? ""))
+                            .font(.caption).foregroundStyle(Design.secondary)
+                    }
+                    Spacer()
+                    Button(hasFusion ? "Fusion MCP" : "Fusion") { Task { await openFusion() } }.disabled(locked)
+                    WorkspaceIcon(symbol: "xmark", hint: L("edit.detach")) { detachFile() }.disabled(locked)
+                }.padding(8).background(Design.selection, in: RoundedRectangle(cornerRadius: 11))
+            }
+            if let pendingPage {
+                Button(L("edit.chooseProfile")) { openDownload(pendingPage) }
+            }
             if interrupted { Text(L("chat.recovered")).font(.caption).foregroundStyle(Design.warning) }
             if let selectionText { Label(selectionText, systemImage: "scope").lineLimit(1).font(.caption) }
             if let image {
@@ -348,8 +420,9 @@ struct Workshop: View {
                     .focused($composing).padding(.horizontal, 6).padding(.top, 5)
                     .onSubmit { if canSend { Task { await send() } } }
                 HStack {
-                    WorkspaceIcon(symbol: "paperclip", hint: L("desk.attach")) { attach() }.disabled(locked)
-                    Button { search.toggle() } label: { Label("MakerWorld", systemImage: "globe") }
+                    WorkspaceIcon(symbol: "paperclip", hint: L("edit.attach")) { attach() }.disabled(locked)
+                    Button(L("edit.recent")) { choosingRecent = true }.buttonStyle(WorkspaceButton(kind: .quiet, height: 28)).disabled(locked)
+                    Button { search.toggle() } label: { Label(L("edit.search"), systemImage: "globe") }
                         .buttonStyle(WorkspaceButton(kind: search ? .accent : .outline, height: 28))
                         .accessibilityAddTraits(search ? .isSelected : []).disabled(locked)
                     Spacer()
@@ -375,13 +448,15 @@ struct Workshop: View {
     }
 
     private var canSend: Bool {
-        !locked && client.signedIn && !client.busy && !client.loadingModels && !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !locked && !client.busy && (!WorkshopFiles.links(message).isEmpty || (client.signedIn && !client.loadingModels && !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
     }
 
     private func prepare() async {
+        if model.workshopDownload?.chat == project.id { model.workshopDownload = nil }
         title = project.source?.title ?? ""
         directory = project.directory
-        editing = project.source == nil
+        attachment = project.source
+        editing = false
         modeling = project.source != nil
         do {
             if directory == nil, !project.separate, let source = project.source {
@@ -405,7 +480,8 @@ struct Workshop: View {
                     if record.sourceID == nil || record.sourceID == project.source?.id {
                         if FileManager.default.fileExists(atPath: directory.appendingPathComponent(WorkshopSession.filename).path) {
                             modeling = record.modeling
-                            editing = record.editing
+                            editing = record.editing && (record.explicitGeometry == true || record.modeling || record.draft != ShapeDraft() || record.sourceID != nil)
+                            appliedPocket = record.pocket
                             draft = record.draft
                             target = record.target
                         }
@@ -417,12 +493,16 @@ struct Workshop: View {
                 baseline = await Task.detached { try? ProcessValues.read(url) }.value
                 settings = session?.settings ?? baseline
                 original = try await Task.detached { try PrintMesh.read(url) }.value
+                await measurePocket()
+                if original.count == 1 { selected = 0 }
             }
             guard !Task.isCancelled else { return }
             if editing {
                 let shape = draft, data = original, part = target
                 preview = (try? await Task.detached { try shape.render(data, selection: part) }.value) ?? []
                 if preview.isEmpty { issue = L("workshop.invalid") }
+            } else if let appliedPocket, let pocket {
+                preview = [try pocket.resized(original[0], width: appliedPocket.width, depth: appliedPocket.depth)]
             } else { preview = original }
             if let index = session?.selected, preview.indices.contains(index) { selected = index }
         } catch { readOnly = true; modeling = false; issue = error.localizedDescription }
@@ -437,7 +517,7 @@ struct Workshop: View {
         if let directory { return directory }
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let name = trimmed.isEmpty ? snapshot().title : trimmed
-        let item = (!project.separate ? project.source : nil) ?? ShelfItem(id: project.id.uuidString, title: name, filename: "", filePath: "")
+        let item = (!project.separate ? attachment : nil) ?? ShelfItem(id: project.id.uuidString, title: name, filename: "", filePath: "")
         let folder = try LibraryViewModel.child("Workshop", under: model.projectDirectory(item))
         directory = folder
         return folder
@@ -463,12 +543,13 @@ struct Workshop: View {
 
     private func snapshot() -> WorkshopSession {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let first = (turns.first?.question ?? message).trimmingCharacters(in: .whitespacesAndNewlines)
+        let safeMessage = WorkshopFiles.draftText(message)
+        let first = (turns.first?.question ?? safeMessage).trimmingCharacters(in: .whitespacesAndNewlines)
         let name = trimmed.isEmpty ? (first.isEmpty ? L("chat.new") : String(first.prefix(48))) : trimmed
-        return WorkshopSession(title: name, sourceID: project.source?.id, turns: turns,
-                                     composer: message, interrupted: answering || interrupted, search: search,
+        return WorkshopSession(title: name, sourceID: attachment?.id, turns: turns,
+                                     composer: safeMessage, interrupted: answering || interrupted, search: search,
                                      draft: draft, editing: editing, target: target, selected: selected,
-                                     settings: settings, modeling: modeling, attachment: image?.lastPathComponent, automaticTitle: trimmed.isEmpty, choice: choice)
+                                     settings: settings, modeling: modeling, attachment: image?.lastPathComponent, automaticTitle: trimmed.isEmpty, choice: choice, pocket: editing ? nil : appliedPocket, explicitGeometry: true)
     }
 
     private func persist() throws {
@@ -487,6 +568,7 @@ struct Workshop: View {
         try record.write(to: folder)
         lastSaved = record
         dirty = false
+        if model.workshop?.id == project.id, model.workshop?.source?.id != attachment?.id { model.workshop?.source = attachment }
         model.rememberChat(project, folder: folder, session: record)
     }
 
@@ -516,6 +598,7 @@ struct Workshop: View {
         renderTask?.cancel()
         savedURL = nil
         guard editing else { rendering = false; return }
+        appliedPocket = nil
         let shape = draft, data = original, part = target
         rendering = true
         renderTask = Task {
@@ -531,14 +614,188 @@ struct Workshop: View {
         }
     }
 
+    private func probeFusion() async {
+        fusionEndpoint = await WorkshopClient.fusionEndpoint()
+        do {
+            _ = try await FusionWorkshop.run(endpoint: fusionEndpoint)
+            hasFusion = true
+        } catch { hasFusion = false }
+    }
+
+    private func prepareFusion() async {
+        await probeFusion()
+        guard !hasFusion, ready, let app = FusionHandoff.applicationURL(),
+              NSRunningApplication.runningApplications(withBundleIdentifier: FusionHandoff.bundleIdentifier).isEmpty else { return }
+        guard (try? await NSWorkspace.shared.openApplication(at: app, configuration: .init())) != nil else { return }
+        for _ in 0..<10 {
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            guard ready, !Task.isCancelled else { return }
+            await probeFusion()
+            if hasFusion { break }
+        }
+    }
+
+    private func openFusion() async {
+        guard !locked, let file = attachment else { return }
+        attaching = true
+        defer { attaching = false }
+        await prepareFusion()
+        guard ready else { return }
+        if hasFusion, let part = selected ?? (preview.count == 1 ? 0 : nil), preview.indices.contains(part),
+           preview[part].vertices.count <= 60_000 {
+            do {
+                _ = try await FusionWorkshop.run(preview[part], endpoint: fusionEndpoint)
+                issue = nil
+            } catch { issue = error.localizedDescription }
+        } else if appliedPocket == nil && !editing {
+            model.openInFusion(file)
+        } else { issue = L("edit.fusionError") }
+    }
+
+    private func applyPocket(_ proposal: PocketProposal, fusion: Bool) async {
+        guard let pocket, !locked, !editing, original.count == 1 else { return }
+        attaching = true
+        defer { attaching = false }
+        do {
+            let before = original[0]
+            let local = try pocket.resized(before, width: proposal.width, depth: proposal.depth)
+            var result = local
+            if fusion {
+                await prepareFusion()
+                guard ready, hasFusion, let verified = try await FusionWorkshop.run(before, edit: local, indices: pocket.indices, endpoint: fusionEndpoint) else {
+                    throw ShelfError.message(L("edit.fusionError"))
+                }
+                result = verified
+            }
+            guard ready else { return }
+            issue = nil
+            preview = [result]
+            manualWidth = proposal.width
+            manualDepth = proposal.depth
+            appliedPocket = proposal
+            settings = baseline
+            modeling = true
+            savedURL = nil
+            revision = UUID()
+            changed()
+        } catch { issue = L(fusion ? "edit.fusionError" : "edit.invalid") }
+    }
+
+    private func measurePocket() async {
+        pocket = nil
+        guard original.count == 1, let mesh = original.first, attachment?.hasGCode == false else { return }
+        let found = await Task.detached { InsertPocket.detect(mesh) }.value
+        guard found.count == 1, let candidate = found.first, candidate.width >= 0.5, candidate.height >= 0.4 else { return }
+        pocket = candidate
+        manualWidth = appliedPocket?.width ?? candidate.width
+        manualDepth = appliedPocket?.depth ?? candidate.height
+    }
+
+    private func accept(_ file: URL) {
+        if ["png","jpeg","jpg"].contains(file.pathExtension.lowercased()) { image = file; return }
+        Task { await attachItem(nil, file: file) }
+    }
+
+    private func detachFile() {
+        renderTask?.cancel()
+        attachment = nil; original = []; preview = []; selected = nil; target = nil
+        editing = false; rendering = false; modeling = false; savedURL = nil
+        appliedPocket = nil; pocket = nil; baseline = nil; settings = nil
+        model.workshopDownload = nil
+        pendingPage = nil
+        revision = UUID()
+        changed()
+    }
+
+    @discardableResult
+    private func attachItem(_ libraryItem: ShelfItem?, file: URL? = nil) async -> Bool {
+        guard !locked, ready else { return false }
+        attaching = true
+        defer { attaching = false }
+        do {
+            let item: ShelfItem
+            if let libraryItem { item = libraryItem }
+            else if let file { item = try await model.attachWorkshopFile(file) }
+            else { return false }
+            guard !item.isTrashed, !item.hasGCode else { throw ShelfError.message(L("chat.unavailable")) }
+            let url = model.fileURL(item)
+            let (parts, process) = try await Task.detached {
+                (try PrintMesh.read(url), try? ProcessValues.read(url))
+            }.value
+            guard ready else { return false }
+            detachFile()
+            attachment = item
+            original = parts; preview = parts; baseline = process; settings = process
+            selected = parts.count == 1 ? 0 : nil
+            await measurePocket()
+            guard ready else { return false }
+            if title.isEmpty { title = item.title }
+            modeling = true; issue = nil
+            if directory == nil {
+                let existing = model.workshopRoot.appendingPathComponent(item.projectFolder).appendingPathComponent("Workshop")
+                if FileManager.default.fileExists(atPath: existing.path) {
+                    let distinct = ShelfItem(id: project.id.uuidString, title: title, filename: "", filePath: "")
+                    directory = try LibraryViewModel.child("Workshop", under: model.projectDirectory(distinct))
+                }
+            }
+            try persist()
+            return true
+        } catch { issue = error.localizedDescription; return false }
+    }
+
+    private func openDownload(_ page: URL) {
+        do {
+            try persist()
+            model.workshopDownload = (page.absoluteString,project.id,Date())
+            model.showMakerWorld(page)
+        } catch { issue = error.localizedDescription }
+    }
+
+    private func resolveLink() async -> Bool {
+        let links = WorkshopFiles.links(message)
+        guard links.count == 1, let url = links.first else { issue = L("edit.single"); return false }
+        let item: ShelfItem
+        if MakerWorldBrowserPolicy.modelKey(url.absoluteString) != nil {
+            guard let existing = WorkshopFiles.match(url, items: model.items) else {
+                pendingPage = URL(string: WorkshopFiles.draftText(url.absoluteString))
+                issue = L("edit.linkHint")
+                return false
+            }
+            item = existing
+        } else {
+            attaching = true
+            do {
+                let handoff = try MakerWorldBrowserPolicy.handoff(remote: url, name: url.lastPathComponent, page: nil)
+                let result = try await model.receiveNativeBrowserDownload(handoff)
+                guard let imported = model.items.first(where: { $0.id == result.itemID }) else { throw MakerWorldLinkError.invalidLink }
+                item = imported
+                attaching = false
+            } catch { attaching = false; issue = error.localizedDescription; return false }
+        }
+        guard ready else { return false }
+        if item.id != attachment?.id {
+            guard await attachItem(item) else { return false }
+        }
+        message = WorkshopFiles.withoutLinks(message).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard WorkshopFiles.links(message).isEmpty else { issue = L("edit.single"); return false }
+        pendingPage = nil
+        changed()
+        return true
+    }
+
     private func attach() {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.jpeg, .png]
-        if panel.runModal() == .OK { image = panel.url }
+        panel.allowedContentTypes = [.jpeg, .png] + ["3mf","stl","obj"].compactMap { UTType(filenameExtension: $0) }
+        if panel.runModal() == .OK, let file = panel.url { accept(file) }
     }
 
     private func send() async {
         guard canSend else { return }
+        if !WorkshopFiles.links(message).isEmpty {
+            guard await resolveLink() else { return }
+            if message.isEmpty { return }
+        }
+        guard client.signedIn else { issue = L("workshop.login"); return }
         answering = true
         interrupted = false
         do {
@@ -550,7 +807,7 @@ struct Workshop: View {
             issue = nil
             let copy = image
             let part = selectionText
-            var active = editing ? draft : nil
+            var active = editing && !preview.isEmpty ? draft : nil
             if draft.kind == .tray {
                 active?.lid = draft.style
                 active?.clearance = draft.gap
@@ -558,12 +815,16 @@ struct Workshop: View {
             let context = WorkshopPrompt.Context(
                 title: String(title.prefix(180)), printerPreset: String(model.preferences.printerPreset.prefix(120)),
                 processPreset: String(model.preferences.printerProcess.prefix(120)),
-                materials: (project.source?.materials ?? []).prefix(12).map { String($0.prefix(64)) },
-                parts: preview.count, selected: part, activeDraft: active, process: editing ? nil : settings,
-                imported: project.source != nil && (!editing || draft.kind == .resize))
+                materials: (attachment?.materials ?? []).prefix(12).map { String($0.prefix(64)) },
+                parts: preview.count, selected: part, activeDraft: active, process: editing || appliedPocket != nil ? nil : settings,
+                imported: attachment != nil && (!editing || draft.kind == .resize),
+                fileName: attachment?.readableName,
+                partSummary: preview.prefix(24).map { String($0.name.prefix(70)) + " " + meshDimensions($0.bounds.max - $0.bounds.min) },
+                pocketMM: editing ? nil : pocket.map { [$0.width, $0.height] },
+                currentPocket: editing ? nil : appliedPocket)
             let question = String(message.prefix(5000))
             let reply = try await client.ask(question, context: context, turns: turns, image: copy, search: search, choice: choice)
-            let turn = WorkshopTurn(question: question, reply: reply, image: copy?.lastPathComponent, selection: part)
+            let turn = WorkshopTurn(question: question, reply: reply, image: copy?.lastPathComponent, selection: part, sourceID: attachment?.id)
             guard ready else { return }
             turns.append(turn)
             message = ""; image = nil; answering = false
@@ -594,7 +855,12 @@ struct Workshop: View {
                     output = versions.appendingPathComponent("\(label) v\(n).3mf")
                 }
                 let file = output, parts = preview
-                if let source = project.source, !editing, let settings {
+                if let source = attachment, !editing, appliedPocket != nil, let before = original.first, let after = parts.first {
+                    let archive = model.fileURL(source)
+                    try await Task.detached { try PrintMesh.copyEditedProject(archive, to: file, original: before, changed: after) }.value
+                } else if let source = attachment, !editing, settings == baseline {
+                    try FileManager.default.copyItem(at: model.fileURL(source), to: file)
+                } else if let source = attachment, !editing, let settings {
                     let archive = model.fileURL(source)
                     try await Task.detached { try settings.copy(archive, to: file) }.value
                 } else {
