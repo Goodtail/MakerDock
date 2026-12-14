@@ -10,142 +10,51 @@ struct ItemInspector: View {
     @State private var note = ""
     @State private var showRecord = false
     @State private var showSourceEditor = false
+    @Binding var panel: String
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Design.regular) {
-                HStack {
-                    Text(L("detail.title")).font(Design.heading)
-                    Spacer()
-                    Button { model.toggleFavorite(item) } label: { Image(systemName: item.favorite ? "star.fill" : "star") }
-                        .buttonStyle(.borderless).help(item.favorite ? L("favorite.remove") : L("favorite.add"))
-                    Button { model.selectionID = nil } label: { Image(systemName: "sidebar.right") }.buttonStyle(.borderless).help(L("detail.close"))
-                }
-                VStack(alignment: .leading, spacing: Design.small) {
-                    Text(item.title).font(Design.detailTitle).textSelection(.enabled)
-                    if let designer = item.designer, !designer.isEmpty { Text(designer).font(Design.body).foregroundStyle(Design.secondary) }
-                    if let profile = item.profileTitle, !profile.isEmpty { Text(profile).font(Design.caption).foregroundStyle(Design.secondary) }
-                }
-                VStack(alignment: .leading, spacing: Design.small) {
-                    VersionList(model: model, item: item)
-                    Button { preview = true } label: {
-                        Label(L("mesh.preview"), systemImage: "cube").frame(maxWidth: .infinity).padding(.vertical, 9)
-                    }.buttonStyle(.plain).foregroundStyle(Design.accent).dockGlass()
-                        .sheet(isPresented: $preview) { ModelPreview(item: item, model: model) }
-                    Button { model.workshop = WorkshopProject(source: item) } label: {
-                        Label(L("workshop.title"), systemImage: "slider.horizontal.3").frame(maxWidth: .infinity)
-                    }
-                    Button { model.openInStudio(item) } label: { Label(L("studio.open"), systemImage: "arrow.up.forward.app").frame(maxWidth: .infinity).padding(.vertical, Design.tiny) }
-                    .buttonStyle(.borderedProminent).tint(Design.action).foregroundStyle(Color.white)
-                    Button { model.openInFusion(item) } label: {
-                        Label(L(model.fusionOpeningID == item.id ? "fusion.preparing" : "fusion.open"), systemImage: "cube.transparent")
-                            .frame(maxWidth: .infinity).padding(.vertical, Design.tiny)
-                    }.disabled(model.fusionOpeningID != nil || model.isWorking).help(L("fusion.hint"))
-                VStack(alignment: .leading, spacing: Design.small) {
-                    if model.isPrinted(item) { Label(L("출력 완료"), systemImage: "checkmark.circle.fill").foregroundStyle(Design.accent).font(Design.value) }
-                    Button { showRecord = true } label: {
-                        Label(model.isPrinted(item) ? L("출력 기록 추가") : L("출력 완료로 표시"), systemImage: model.isPrinted(item) ? "plus" : "checkmark.circle")
-                            .frame(maxWidth: .infinity).padding(.vertical, Design.tiny)
-                    }.disabled(model.isWorking)
-                }
-                Button {
-                    if model.isQueued(item) { model.filter = .queue }
-                    else { Task { await model.enqueue([item]) } }
-                } label: { Label(model.isQueued(item) ? L("queue.show") : L("queue.add"), systemImage: "text.badge.plus").frame(maxWidth: .infinity).padding(.vertical, Design.tiny) }
-                    .disabled(model.isWorking)
-                HStack {
-                    CategoryMenu(model: model, item: item)
-                    Spacer()
+        VStack(spacing: 0) {
+            HStack(spacing: 4) {
+                Text(L("detail.title")).font(.system(size: 14, weight: .semibold))
+                Spacer()
+                WorkspaceIcon(symbol: item.favorite ? "star.fill" : "star",
+                              hint: item.favorite ? L("favorite.remove") : L("favorite.add")) { model.toggleFavorite(item) }
+                Menu {
+                    Button(L("finder.reveal")) { model.reveal(item) }
+                    Button(L(model.fusionOpeningID == item.id ? "fusion.preparing" : "fusion.open")) { model.openInFusion(item) }
+                        .disabled(model.fusionOpeningID != nil || model.isWorking)
+                    Divider()
                     Button(role: .destructive) { Task { await model.trash(item) } } label: { Label(L("삭제"), systemImage: "trash") }
-                        .disabled(model.isWorking).help(L("MakerDock 휴지통으로 이동 · 외부 원본 유지"))
-                }.padding(.top, Design.tiny)
-                }
-                Divider()
-                sourceSection
-                Divider()
-                VStack(alignment: .leading, spacing: Design.small) {
-                    Text(L("예상 출력 시간")).font(Design.value)
-                    EstimateLabel(estimate: model.displayedEstimate(item))
-                }
-                printerEstimateSection
-                VStack(alignment: .leading, spacing: Design.medium) {
-                    HStack { Text(L("plates.title")).font(Design.heading); Spacer(); Text(String(format: L("plates.overviewCount"), item.plates.count)).font(Design.caption).foregroundStyle(Design.secondary) }
-                    if item.plates.isEmpty { Text(L("plates.empty")).font(Design.caption).foregroundStyle(Design.secondary) }
-                    ForEach(Array(item.plates.enumerated()), id: \.element.id) { index, plate in
-                        Button { zoomPlate = plate } label: {
-                            HStack(spacing: Design.medium) {
-                                ModelImage(url: model.imageURL(item, plate: plate)).frame(width: 64, height: 64)
-                                VStack(alignment: .leading, spacing: Design.tiny) {
-                                    Text(plateTitle(plate)).font(Design.value).lineLimit(2)
-                                    EstimateLabel(estimate: model.displayedEstimate(item, plate: plate), missing: L("개별 시간 미제공"))
-                                    if item.preferredEstimate(for: plate) != nil,
-                                       let seconds = model.savedEstimate(item)?.plates.first(where: { $0.id == plate.id })?.estimatedSeconds {
-                                        Text(String(format: L("내 프린터 · %@"), String(timeText(seconds)))).font(Design.caption).foregroundStyle(Design.accent)
+                        .disabled(model.isWorking)
+                } label: { Image(systemName: "ellipsis").frame(width: 27, height: 28).contentShape(Rectangle()) }
+                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help(L("desk.more")).accessibilityLabel(L("desk.more"))
+                WorkspaceIcon(symbol: "sidebar.right", hint: L("detail.close")) { model.selectionID = nil }
+            }.padding(.horizontal, 18).padding(.vertical, 10)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    summary
+                    actions
+                    HStack(spacing: 0) {
+                        ForEach(["desk.overview", "desk.files", "desk.records"], id: \.self) { key in
+                            Button { panel = key } label: {
+                                Text(L(key)).font(.system(size: 13, weight: panel == key ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.82)
+                                    .foregroundStyle(panel == key ? Design.ink : Design.secondary)
+                                    .frame(maxWidth: .infinity, minHeight: 36).contentShape(Rectangle())
+                                    .overlay(alignment: .bottom) {
+                                        if panel == key { Capsule().fill(Design.ink).frame(height: 2) }
                                     }
-                                    if let grams = plate.weightGrams { Text(weightText(grams)).font(Design.caption).foregroundStyle(Design.secondary) }
-                                }
-                                Spacer(minLength: 0)
-                                Image(systemName: "arrow.up.left.and.arrow.down.right").font(Design.caption).foregroundStyle(Design.secondary)
-                            }.padding(Design.small).background(Design.sidebarSurface, in: RoundedRectangle(cornerRadius: Design.imageRadius))
-                        }.buttonStyle(.plain).help(L("plate.zoom"))
-                            .accessibilityLabel("\(index + 1). \(plateTitle(plate)), \(timeText(model.displayedEstimate(item, plate: plate)?.seconds)), \(L("plate.zoom"))")
+                            }.buttonStyle(.plain).accessibilityAddTraits(panel == key ? .isSelected : [])
+                        }
+                    }.background(alignment: .bottom) { Divider() }
+                    switch panel {
+                    case "desk.files": files
+                    case "desk.records": records
+                    default: overview
                     }
-                }
-                VStack(spacing: Design.medium) {
-                    if item.preferredEstimate?.source == .makerWorld, let fileTime = item.estimatedSeconds {
-                        info(L("3MF에 저장된 시간"), value: timeText(fileTime))
-                    }
-                    info(L("weight.estimated"), value: weightText(item.weightGrams))
-                    info(L("material"), value: item.materials.isEmpty ? "—" : item.materials.joined(separator: ", "))
-                    if let printer = item.printerModel, !printer.isEmpty { info(L("printer.profile"), value: printer) }
-                    info(L("file.kind"), value: item.hasGCode ? L("file.sliced") : L("file.project"))
-                }
-                if model.displayedEstimate(item) == nil {
-                    Text(L("estimate.explanation")).font(Design.caption).foregroundStyle(Design.secondary).fixedSize(horizontal: false, vertical: true)
-                }
-                Divider()
-                VStack(alignment: .leading, spacing: Design.medium) {
-                    Text(L("tags")).font(Design.heading)
-                    TextField(L("tags.placeholder"), text: $tags).textFieldStyle(.roundedBorder)
-                    Text(L("note")).font(Design.heading)
-                    TextEditor(text: $note).font(Design.body).frame(minHeight: Design.hero + Design.xlarge)
-                        .overlay(RoundedRectangle(cornerRadius: Design.controlRadius).stroke(Design.divider))
-                    HStack { Spacer(); Button(L("save")) { Task { await model.saveMetadata(item, tags: tags, note: note) } }.disabled(tags == item.tags.joined(separator: ", ") && note == item.note) }
-                }
-                Divider()
-                VStack(alignment: .leading, spacing: Design.medium) {
-                    HStack { Text(L("history")).font(Design.heading); Spacer(); Button { showRecord = true } label: { Image(systemName: "plus") }.help(L("history.add")) }
-                    if item.printRuns.isEmpty { Text(L("history.empty")).font(Design.caption).foregroundStyle(Design.secondary) }
-                    ForEach(item.printRuns.sorted { $0.date > $1.date }) { run in
-                        VStack(alignment: .leading, spacing: Design.tiny) {
-                            HStack { Image(systemName: run.status == "completed" ? "checkmark.circle" : "clock"); Text(runTitle(run.status)).font(Design.value); Spacer() }
-                            Text(dateText(run.date)).font(Design.caption).foregroundStyle(Design.secondary)
-                            if let start = run.startedAt, let end = run.completedAt {
-                                Text(String(format: L("record.timeRange"), dateText(start), dateText(end))).font(Design.caption).foregroundStyle(Design.secondary)
-                            }
-                            if let seconds = run.durationSeconds { Label(timeText(seconds), systemImage: "clock").font(Design.value) }
-                            ForEach(run.filaments ?? []) { filament in
-                                Text([filament.name, filament.material, filament.grams.map { weightText($0) } ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
-                                    .font(Design.caption).foregroundStyle(Design.secondary)
-                            }
-                            Text(run.source == "manual" ? L("history.manual") : L("history.studio")).font(Design.caption).foregroundStyle(Design.secondary)
-                            if !run.note.isEmpty { Text(run.note).font(Design.caption).lineLimit(3) }
-                            if let path = run.movedTo {
-                                Button { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)]) } label: {
-                                    Label(L("이동한 파일 보기"), systemImage: "folder")
-                                }.buttonStyle(.link).font(Design.caption).help(path)
-                            }
-                        }.padding(.vertical, Design.tiny)
-                    }
-                    Text(L("history.distinction")).font(Design.caption).foregroundStyle(Design.secondary)
-                }
-                Divider()
-                VStack(alignment: .leading, spacing: Design.small) {
-                    Button(L("finder.reveal")) { model.reveal(item) }.buttonStyle(.link)
-                    Text(item.readableName).font(Design.caption).foregroundStyle(Design.secondary).textSelection(.enabled)
-                    if model.copyCount(item) > 1 { Text(String(format: L("source.copies"), model.copyCount(item))).font(Design.caption).foregroundStyle(Design.secondary) }
-                }
-            }.padding(Design.regular)
-        }.background(.regularMaterial)
+                }.padding(.horizontal, 18).padding(.bottom, 28)
+            }
+        }.background(Design.canvas)
+        .sheet(isPresented: $preview) { ModelPreview(item: item, model: model) }
         .onAppear { tags = item.tags.joined(separator: ", "); note = item.note }
         .onDisappear {
             if tags != item.tags.joined(separator: ", ") || note != item.note { Task { await model.saveMetadata(item, tags: tags, note: note) } }
@@ -154,6 +63,160 @@ struct ItemInspector: View {
         .sheet(isPresented: $showSourceEditor) { SourceLinkSheet(model: model, item: item) }
         .sheet(item: $zoomPlate) { plate in PlateZoomView(model: model, item: item, initialPlateID: plate.id) }
     }
+
+    private var summary: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Button { preview = true } label: {
+                CoverArt(url: model.imageURL(item) ?? model.imageURL(item, plate: item.plates.first))
+                    .frame(height: 172).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(alignment: .bottomLeading) {
+                        Label(L("desk.shortpreview"), systemImage: "cube")
+                            .font(.system(size: 12, weight: .medium)).padding(.horizontal, 10).padding(.vertical, 6)
+                            .foregroundStyle(.white).background(.black.opacity(0.68), in: Capsule()).padding(10)
+                    }
+            }.buttonStyle(.plain).help(L("mesh.preview")).padding(.bottom, 6)
+            Text(item.title).font(.system(size: 20, weight: .semibold)).tracking(-0.45)
+                .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+            HStack {
+                if let designer = item.designer, !designer.isEmpty { Text(designer).lineLimit(1).foregroundStyle(Design.secondary) }
+                if model.isPrinted(item) { Image(systemName: "checkmark.seal.fill").foregroundStyle(Design.accent).help(L("출력 완료")) }
+                Spacer(minLength: 0)
+                if item.makerWorldSource != nil {
+                    Button { model.openSource(item) } label: {
+                        HStack(spacing: 3) { Text("MakerWorld"); Image(systemName: "arrow.up.right").font(.caption) }
+                    }.buttonStyle(.plain).foregroundStyle(Design.accent)
+                }
+            }.font(Design.body)
+        }
+    }
+
+    private var actions: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                Button { model.openInStudio(item) } label: {
+                    Label(L("studio.open"), systemImage: "arrow.up.forward.app").frame(maxWidth: .infinity)
+                }.buttonStyle(WorkspaceButton(kind: .primary, height: 38))
+                Button { model.openWorkshop(item) } label: {
+                    Image(systemName: "slider.horizontal.3").frame(width: 20)
+                }.buttonStyle(WorkspaceButton(kind: .outline, height: 38)).help(L("workshop.title")).accessibilityLabel(L("workshop.title"))
+            }
+            HStack(spacing: 8) {
+                Button {
+                    if model.isQueued(item) { model.filter = .queue }
+                    else { Task { await model.enqueue([item]) } }
+                } label: {
+                    Label(model.isQueued(item) ? L("queue.show") : L("desk.queue"), systemImage: "list.bullet").frame(maxWidth: .infinity)
+                }
+                Button { showRecord = true } label: {
+                    Label(L("desk.done"), systemImage: "checkmark.circle").frame(maxWidth: .infinity)
+                }
+            }.buttonStyle(WorkspaceButton(kind: .outline, height: 34, inset: 4)).disabled(model.isWorking)
+        }
+    }
+
+    private func metric(_ key: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(L(key)).font(Design.caption).foregroundStyle(Design.secondary)
+            Text(value).font(Design.value).lineLimit(2).help(value)
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private var overview: some View {
+        HStack(alignment: .top, spacing: 10) {
+            metric("desk.time", model.displayedEstimate(item).map { timeText($0.seconds) } ?? "—")
+            metric("desk.material", item.materials.isEmpty ? "—" : item.materials.joined(separator: ", "))
+            metric("desk.weight", weightText(item.weightGrams))
+        }
+        VStack(alignment: .leading, spacing: Design.medium) {
+            HStack { Text(L("plates.title")).font(Design.heading); Spacer(); Text(String(format: L("plates.overviewCount"), item.plates.count)).font(Design.caption).foregroundStyle(Design.secondary) }
+            if item.plates.isEmpty { Text(L("plates.empty")).font(Design.caption).foregroundStyle(Design.secondary) }
+            ForEach(Array(item.plates.enumerated()), id: \.element.id) { index, plate in
+                Button { zoomPlate = plate } label: {
+                    HStack(spacing: Design.medium) {
+                        ModelImage(url: model.imageURL(item, plate: plate), plateStage: true).frame(width: 64, height: 64)
+                        VStack(alignment: .leading, spacing: Design.tiny) {
+                            Text(plateTitle(plate)).font(Design.value).lineLimit(2)
+                            if let estimate = model.displayedEstimate(item, plate: plate) { EstimateLabel(estimate: estimate) }
+                            if item.preferredEstimate(for: plate) != nil,
+                               let seconds = model.savedEstimate(item)?.plates.first(where: { $0.id == plate.id })?.estimatedSeconds {
+                                Text(String(format: L("내 프린터 · %@"), String(timeText(seconds)))).font(Design.caption).foregroundStyle(Design.accent)
+                            }
+                            if let grams = plate.weightGrams { Text(weightText(grams)).font(Design.caption).foregroundStyle(Design.secondary) }
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "arrow.up.left.and.arrow.down.right").font(Design.caption).foregroundStyle(Design.secondary)
+                    }.padding(Design.small).background(Design.sidebarSurface, in: RoundedRectangle(cornerRadius: Design.imageRadius))
+                }.buttonStyle(.plain).help(L("plate.zoom"))
+                    .accessibilityLabel("\(index + 1). \(plateTitle(plate)), \(timeText(model.displayedEstimate(item, plate: plate)?.seconds)), \(L("plate.zoom"))")
+            }
+        }
+        printerEstimateSection
+        sourceSection
+    }
+
+    @ViewBuilder private var files: some View {
+        CategoryMenu(model: model, item: item)
+        VersionList(model: model, item: item)
+        if let profile = item.profileTitle, !profile.isEmpty { Text(profile).font(Design.body).foregroundStyle(Design.secondary) }
+        Button { model.reveal(item) } label: { Label(L("finder.reveal"), systemImage: "folder") }
+            .buttonStyle(WorkspaceButton(kind: .outline))
+        Text(item.readableName).font(Design.caption).foregroundStyle(Design.secondary).textSelection(.enabled)
+        if model.copyCount(item) > 1 { Text(String(format: L("source.copies"), model.copyCount(item))).font(Design.caption).foregroundStyle(Design.secondary) }
+        Button { model.openInFusion(item) } label: { Label(L(model.fusionOpeningID == item.id ? "fusion.preparing" : "fusion.open"), systemImage: "cube.transparent") }
+            .buttonStyle(WorkspaceButton(kind: .outline)).disabled(model.fusionOpeningID != nil || model.isWorking).help(L("fusion.hint"))
+        if let estimate = model.displayedEstimate(item) { EstimateLabel(estimate: estimate) }
+        VStack(spacing: Design.medium) {
+            if item.preferredEstimate?.source == .makerWorld, let fileTime = item.estimatedSeconds {
+                info(L("3MF에 저장된 시간"), value: timeText(fileTime))
+            }
+            info(L("weight.estimated"), value: weightText(item.weightGrams))
+            info(L("material"), value: item.materials.isEmpty ? "—" : item.materials.joined(separator: ", "))
+            if let printer = item.printerModel, !printer.isEmpty { info(L("printer.profile"), value: printer) }
+            info(L("file.kind"), value: item.hasGCode ? L("file.sliced") : L("file.project"))
+        }
+        if model.displayedEstimate(item) == nil {
+            Text(L("estimate.explanation")).font(Design.caption).foregroundStyle(Design.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder private var records: some View {
+        VStack(alignment: .leading, spacing: Design.medium) {
+            Text(L("tags")).font(Design.heading)
+            TextField(L("tags.placeholder"), text: $tags).textFieldStyle(.roundedBorder)
+            Text(L("note")).font(Design.heading)
+            TextEditor(text: $note).font(Design.body).frame(minHeight: Design.hero + Design.xlarge)
+                .overlay(RoundedRectangle(cornerRadius: Design.controlRadius).stroke(Design.divider))
+            HStack { Spacer(); Button(L("save")) { Task { await model.saveMetadata(item, tags: tags, note: note) } }.disabled(tags == item.tags.joined(separator: ", ") && note == item.note) }
+        }
+        Divider()
+        VStack(alignment: .leading, spacing: Design.medium) {
+            HStack { Text(L("history")).font(Design.heading); Spacer(); Button { showRecord = true } label: { Image(systemName: "plus") }.help(L("history.add")) }
+            if item.printRuns.isEmpty { Text(L("history.empty")).font(Design.caption).foregroundStyle(Design.secondary) }
+            ForEach(item.printRuns.sorted { $0.date > $1.date }) { run in
+                VStack(alignment: .leading, spacing: Design.tiny) {
+                    HStack { Image(systemName: run.status == "completed" ? "checkmark.circle" : "clock"); Text(runTitle(run.status)).font(Design.value); Spacer() }
+                    Text(dateText(run.date)).font(Design.caption).foregroundStyle(Design.secondary)
+                    if let start = run.startedAt, let end = run.completedAt {
+                        Text(String(format: L("record.timeRange"), dateText(start), dateText(end))).font(Design.caption).foregroundStyle(Design.secondary)
+                    }
+                    if let seconds = run.durationSeconds { Label(timeText(seconds), systemImage: "clock").font(Design.value) }
+                    ForEach(run.filaments ?? []) { filament in
+                        Text([filament.name, filament.material, filament.grams.map { weightText($0) } ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
+                            .font(Design.caption).foregroundStyle(Design.secondary)
+                    }
+                    Text(run.source == "manual" ? L("history.manual") : L("history.studio")).font(Design.caption).foregroundStyle(Design.secondary)
+                    if !run.note.isEmpty { Text(run.note).font(Design.caption).lineLimit(3) }
+                    if let path = run.movedTo {
+                        Button { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)]) } label: {
+                            Label(L("이동한 파일 보기"), systemImage: "folder")
+                        }.buttonStyle(.link).font(Design.caption).help(path)
+                    }
+                }.padding(.vertical, Design.tiny)
+            }
+            Text(L("history.distinction")).font(Design.caption).foregroundStyle(Design.secondary)
+        }
+    }
+
     private var printerEstimateSection: some View {
         VStack(alignment: .leading, spacing: Design.small) {
             HStack(alignment: .firstTextBaseline) {
@@ -187,10 +250,10 @@ struct ItemInspector: View {
                     Text(model.calculatingItemID == item.id ? L("Studio에서 계산 중…") : L("출력 전에 Studio에서 최종 설정을 확인해 주세요."))
                         .font(Design.caption).foregroundStyle(Design.secondary)
                     Spacer(minLength: 0)
-                    Button(L("설정")) { model.showSettings = true }.buttonStyle(.link).font(Design.caption)
+                    Button(L("설정")) { model.openSettings(.printer) }.buttonStyle(.link).font(Design.caption)
                 }
             } else {
-                Button(L("내 프린터 선택…")) { model.showSettings = true }.buttonStyle(.link).font(Design.caption)
+                Button(L("내 프린터 선택…")) { model.openSettings(.printer) }.buttonStyle(.link).font(Design.caption)
             }
         }.padding(Design.medium).background(Design.sidebarSurface, in: RoundedRectangle(cornerRadius: Design.controlRadius))
     }

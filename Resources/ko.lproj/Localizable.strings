@@ -680,3 +680,86 @@
 "project.modelChange" = "모델 데이터 변경";
 
 "project.settingsChange" = "설정 변경";
+
+"desk.new" = "새 3D 작업";
+"desk.import" = "가져오기";
+"desk.overview" = "개요";
+"desk.files" = "파일과 버전";
+"desk.records" = "메모와 기록";
+"desk.time" = "예상 시간";
+"desk.weight" = "사용량";
+"desk.more" = "더 보기";
+"desk.search" = "모델, 재료, 태그 검색";
+"desk.queue" = "대기열 추가";
+"desk.done" = "완료 기록";
+"desk.newchat" = "어떤 작업을 할까요?";
+"desk.chat" = "작업 도우미";
+"desk.pick" = "파일을 놓거나 가져오세요";
+"desk.appearance" = "일반";
+"desk.connection" = "연동";
+"desk.shortpreview" = "3D 보기";
+"desk.material" = "재료";
+"desk.print" = "프린터";
+"desk.library" = "보관함";
+"desk.projectCount" = "%d개 프로젝트 · %d개 파일";
+"desk.grid" = "그리드 보기";
+"desk.list" = "목록 보기";
+"desk.find" = "검색";
+"desk.tray" = "작은 트레이 만들기";
+"desk.trayPrompt" = "가로 80, 세로 50, 높이 25mm, 벽 두께 2mm 트레이를 만들어 줘.";
+"desk.models" = "MakerWorld에서 찾기";
+"desk.modelPrompt" = "MakerWorld에서 책상 정리에 쓸 모델을 추천해 줘.";
+"desk.attach" = "사진 첨부";
+
+"chat.new" = "새 대화";
+"chat.recent" = "최근 대화";
+"chat.find" = "대화 검색";
+"chat.none" = "저장된 대화가 없습니다";
+"chat.noresult" = "일치하는 대화가 없습니다";
+"chat.model" = "모델 편집";
+"chat.hide" = "대화로 돌아가기";
+"chat.send" = "보내기";
+"chat.wait" = "답변 작성 중…";
+"chat.saved" = "이 Mac에 저장됨";
+"chat.recovered" = "마지막 메시지가 완료되지 않았습니다. 확인 후 다시 보내세요.";
+"chat.unavailable" = "원본 모델을 찾을 수 없습니다. 대화만 표시합니다.";
+"chat.welcome" = "무엇을 만들까요?";
+"chat.open" = "프로젝트 폴더 열기";
+"chat.name" = "이름 변경";
+"chat.stop" = "응답 중지";
+
+"chat.gpt" = "GPT 모델";
+"chat.effort" = "추론 강도";
+"chat.default" = "기본값";
+"chat.reload" = "모델 목록 새로고침";
+"chat.pickAgain" = "저장된 모델 또는 추론 강도를 사용할 수 없습니다. 다시 선택하세요.";
+"chat.noModels" = "모델 목록을 불러오지 못했습니다. Codex 기본값을 사용할 수 있습니다.";
+
+"case.lid" = "뚜껑";
+
+"case.open" = "없음";
+
+"case.fitted" = "끼움형";
+
+"case.hinged" = "경첩형";
+
+"case.gap" = "한쪽 여유";
+
+"case.assembly" = "조립 보기";
+
+"case.layout" = "출력 배치";
+
+"case.angle" = "열림 각도";
+
+"case.pin" = "별도 1.75mm 필라멘트를 축으로 사용합니다. 축 구멍 브리징과 회전 여유를 시험 출력으로 확인하세요.";
+
+"case.fit" = "턱 깊이 2.5mm · 뚜껑 윗면이 바닥에 닿게 출력합니다. 결합부를 먼저 시험하세요.";
+
+"case.cavity" = "내부";
+
+"case.invalid" = "뚜껑은 벽 두께 1.2mm 이상, 한쪽 여유 0.15~0.6mm가 필요합니다. 끼움형은 내부 깊이 3mm 이상과 턱 공간, 경첩형은 폭 24mm, 높이 6mm 이상을 확보하세요.";
+"update.title" = "소프트웨어 업데이트";
+"update.check" = "업데이트 확인…";
+"update.auto" = "매일 업데이트 확인";
+"update.download" = "자동으로 다운로드하고 앱을 종료할 때 설치";
+"update.note" = "업데이트는 GitHub에서 받습니다. 설치에 권한이 필요하면 안내가 표시됩니다.";

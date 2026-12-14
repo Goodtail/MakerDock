@@ -4,7 +4,7 @@ MakerDock is a native SwiftUI/AppKit macOS application with a reusable Swift pac
 
 ## Build locally
 
-Install Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen), select Xcode's command-line tools, then run from the repository root:
+Install Xcode 26 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen), select Xcode's command-line tools, then run from the repository root:
 
 ```sh
 xcodegen generate
@@ -14,7 +14,7 @@ xcodebuild -scheme makerdock-desktop -configuration Debug \
 open /tmp/MakerDockBuild/Build/Products/Debug/MakerDock-dev.app
 ```
 
-This uses local ad-hoc signing and does not require Apple portal registration. macOS 13 is the minimum deployment target. ZIPFoundation 0.9.20 is the only external Swift package dependency.
+This uses local ad-hoc signing and does not require Apple portal registration. macOS 13 is the minimum deployment target. The core uses ZIPFoundation 0.9.20. The app embeds Sparkle 2.11.0. Update checks run only in the production app outside tests.
 
 | Configuration | Name | Bundle ID | Icon | Web automation |
 | --- | --- | --- | --- | --- |

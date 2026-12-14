@@ -680,3 +680,86 @@
 "project.modelChange" = "模型数据已变更";
 
 "project.settingsChange" = "设置已变更";
+
+"desk.new" = "新建 3D 项目";
+"desk.import" = "导入";
+"desk.overview" = "概览";
+"desk.files" = "文件和版本";
+"desk.records" = "笔记和记录";
+"desk.time" = "预计时间";
+"desk.weight" = "用量";
+"desk.more" = "更多";
+"desk.search" = "搜索模型、材料或标签";
+"desk.queue" = "加入队列";
+"desk.done" = "记录打印";
+"desk.newchat" = "想制作什么？";
+"desk.chat" = "助手";
+"desk.pick" = "拖放或导入文件";
+"desk.appearance" = "通用";
+"desk.connection" = "集成";
+"desk.shortpreview" = "查看 3D";
+"desk.material" = "材料";
+"desk.print" = "打印机";
+"desk.library" = "资料库";
+"desk.projectCount" = "%d 个项目 · %d 个文件";
+"desk.grid" = "网格视图";
+"desk.list" = "列表视图";
+"desk.find" = "搜索";
+"desk.tray" = "制作小托盘";
+"desk.trayPrompt" = "做一个 80 × 50 × 25 mm、壁厚 2 mm 的托盘。";
+"desk.models" = "在 MakerWorld 查找";
+"desk.modelPrompt" = "在 MakerWorld 帮我找几款桌面收纳模型。";
+"desk.attach" = "添加图片";
+
+"chat.new" = "新对话";
+"chat.recent" = "最近的对话";
+"chat.find" = "搜索对话";
+"chat.none" = "没有已保存的对话";
+"chat.noresult" = "没有匹配的对话";
+"chat.model" = "编辑模型";
+"chat.hide" = "返回对话";
+"chat.send" = "发送";
+"chat.wait" = "正在生成回答…";
+"chat.saved" = "已保存在本机";
+"chat.recovered" = "上一条消息已中断，请检查后重新发送。";
+"chat.unavailable" = "找不到源模型，仅显示对话。";
+"chat.welcome" = "想制作什么？";
+"chat.open" = "打开项目文件夹";
+"chat.name" = "重命名";
+"chat.stop" = "停止生成";
+
+"chat.gpt" = "GPT 模型";
+"chat.effort" = "推理强度";
+"chat.default" = "默认";
+"chat.reload" = "刷新模型列表";
+"chat.pickAgain" = "请选择可用的模型和推理强度。";
+"chat.noModels" = "无法获取模型列表。可使用 Codex 默认值。";
+
+"case.lid" = "盖子";
+
+"case.open" = "无";
+
+"case.fitted" = "嵌入式";
+
+"case.hinged" = "铰链";
+
+"case.gap" = "单侧间隙";
+
+"case.assembly" = "组装";
+
+"case.layout" = "打印布局";
+
+"case.angle" = "打开角度";
+
+"case.pin" = "另用 1.75 mm 耗材作轴。先试打以检查孔顶桥接和旋转间隙。";
+
+"case.fit" = "嵌入深度 2.5 mm。盖子外侧朝下打印，先试装。";
+
+"case.cavity" = "内尺寸";
+
+"case.invalid" = "壁厚至少 1.2 mm，单侧间隙 0.15–0.6 mm。嵌入式需深度至少 3 mm 和凸缘空间，铰链式需宽至少 24 mm、高至少 6 mm。";
+"update.title" = "软件更新";
+"update.check" = "检查更新…";
+"update.auto" = "每天检查更新";
+"update.download" = "自动下载并在退出时安装";
+"update.note" = "更新来自 GitHub。需要安装权限时会提示你。";

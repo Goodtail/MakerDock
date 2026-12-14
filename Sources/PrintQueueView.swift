@@ -32,12 +32,12 @@ struct PrintQueueView: View {
                         Image(systemName: "list.number").font(.system(size: 40)).foregroundStyle(Design.accent)
                         Text(L("queue.empty")).font(Design.detailTitle)
                         Text(L("queue.emptyHint")).foregroundStyle(Design.secondary).multilineTextAlignment(.center)
-                        Button(L("queue.browse")) { model.filter = .all }.buttonStyle(.borderedProminent).tint(Design.action).foregroundStyle(.white)
+                        Button(L("queue.browse")) { model.filter = .all }.buttonStyle(WorkspaceButton(kind: .primary))
                     }.frame(maxWidth: .infinity).padding(Design.large)
                     Spacer()
                 } else {
-                    planningControls(start: start, now: context.date, schedule: schedule)
                     ScrollView {
+                        planningControls(start: start, now: context.date, schedule: schedule)
                         LazyVStack(spacing: Design.medium) {
                             PrinterStatusCard(model: model, monitor: model.printerMonitor) { recordItem = $0 }
                             ForEach(Array(model.queuedItems.enumerated()), id: \.element.id) { index, item in
@@ -78,7 +78,7 @@ struct PrintQueueView: View {
                 Text(String(format: L("queue.count"), model.printQueue.count)).foregroundStyle(Design.secondary)
             }
             Spacer()
-            Button { model.filter = .all } label: { Label(L("queue.chooseModels"), systemImage: "plus") }
+            Button { model.filter = .all } label: { Label(L("queue.chooseModels"), systemImage: "plus") }.buttonStyle(WorkspaceButton(kind: .primary))
         }.padding(Design.large)
     }
 
@@ -114,7 +114,12 @@ struct PrintQueueView: View {
                     }
                 }
             }
-            Divider()
+            GeometryReader { proxy in
+                Capsule().fill(Design.divider).overlay(alignment: .leading) {
+                    Capsule().fill(schedule.knownSeconds > budget ? Design.warning : Design.accent)
+                        .frame(width: proxy.size.width * min(1, schedule.knownSeconds / max(1, budget)))
+                }
+            }.frame(height: 5).accessibilityHidden(true)
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: Design.small) {
                     Text(String(format: L("queue.fits"), schedule.fitsCount, model.printQueue.count)).font(Design.heading)
@@ -140,8 +145,7 @@ struct PrintQueueView: View {
                     .help(L("queue.fitHint"))
             }
         }.padding(Design.regular)
-            .dockGlass()
-            .overlay(RoundedRectangle(cornerRadius: Design.cardRadius).stroke(Design.divider))
+            .background(Design.sidebarSurface, in: RoundedRectangle(cornerRadius: 16))
             .padding(.horizontal, Design.large).padding(.bottom, Design.regular)
     }
 
@@ -151,7 +155,7 @@ struct PrintQueueView: View {
         return VStack(alignment: .leading, spacing: Design.medium) {
             HStack(alignment: .top, spacing: Design.medium) {
                 Button { preview = item } label: {
-                    ModelImage(url: model.imageURL(item)).frame(width: 82, height: 82)
+                    ModelImage(url: model.imageURL(item)).frame(width: 94, height: 94)
                         .overlay(alignment: .bottomTrailing) { Image(systemName: "arrow.up.left.and.arrow.down.right").padding(5).background(.thinMaterial, in: Circle()) }
                 }.buttonStyle(.plain).help(L("mesh.preview"))
                 VStack(alignment: .leading, spacing: Design.small) {
@@ -194,7 +198,7 @@ struct PrintQueueView: View {
                     Button(L("queue.retryEstimate")) { model.calculateEstimate(item) }.font(Design.caption)
                 }
             } else if model.displayedEstimate(item) == nil && model.estimateConfiguration == nil {
-                Button(L("queue.configureEstimate")) { model.showSettings = true }.buttonStyle(.link).font(Design.caption)
+                Button(L("queue.configureEstimate")) { model.openSettings(.printer) }.buttonStyle(.link).font(Design.caption)
             }
             ViewThatFits(in: .horizontal) {
                 HStack { queueActions(item, printing: printing); Spacer(); orderActions(item, index: index, printing: printing) }
@@ -204,8 +208,8 @@ struct PrintQueueView: View {
                 }
             }.disabled(model.isWorking)
         }.padding(Design.regular)
-            .background(Design.surface, in: RoundedRectangle(cornerRadius: Design.cardRadius))
-            .overlay(RoundedRectangle(cornerRadius: Design.cardRadius).stroke(printing ? Design.accent : Design.divider))
+            .background(printing ? Design.accent.opacity(0.045) : Color.clear, in: RoundedRectangle(cornerRadius: Design.cardRadius))
+            .overlay(alignment: .bottom) { if !printing { Divider() } }
             .accessibilityElement(children: .contain)
             .contextMenu {
                 Button(L("queue.viewModel")) { model.showLibraryItem(item.id) }
@@ -227,8 +231,8 @@ struct PrintQueueView: View {
                     .disabled(model.activePrint != nil).help(L("queue.startHint"))
             }
             Button { recordItem = item } label: { Label(L("queue.complete"), systemImage: "checkmark") }
-                .buttonStyle(.borderedProminent).tint(Design.action).foregroundStyle(.white)
-        }
+                .buttonStyle(WorkspaceButton(kind: .primary))
+        }.buttonStyle(WorkspaceButton(kind: .outline))
     }
     private func orderActions(_ item: ShelfItem, index: Int, printing: Bool) -> some View {
         HStack(spacing: Design.medium) {

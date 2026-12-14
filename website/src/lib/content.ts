@@ -6,7 +6,7 @@ export const assetLocale = (locale: Locale) => locale === "zh-CN" ? "zh-Hans" : 
 export function isLocale(value: string): value is Locale { return locales.includes(value as Locale); }
 export const siteUrl = "https://makerdock.goodtail.app";
 export const sourceUrl = "https://github.com/Goodtail/MakerDock";
-export const releaseVersion = "0.1.2";
+export const releaseVersion = "0.1.3";
 export const downloadUrl = `${sourceUrl}/releases/download/v${releaseVersion}/MakerDock-${releaseVersion}-universal.dmg`;
 
 export type Copy = {

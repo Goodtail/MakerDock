@@ -40,7 +40,11 @@ queued model to use reported remaining time. MakerDock sends no printer commands
 
 Browse MakerWorld and open source links inside the app. Sign in on MakerWorld
 to access My Collections. Downloads started inside the app retain the observed
-source page. The Chrome companion extension is planned separately.
+source page. Chrome handoff requires a separate optional extension.
+
+MakerDock checks GitHub for signed updates daily. Updates download automatically
+and normally install when you quit. Change this in Settings > General or use
+MakerDock > Check for Updates.
 
 Source, updates, documentation, and license:
 https://github.com/Goodtail/MakerDock

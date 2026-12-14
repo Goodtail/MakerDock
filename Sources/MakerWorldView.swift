@@ -99,13 +99,20 @@ struct MakerWorldView: View {
                     Button { browser.isLoading ? browser.stop() : browser.reload() } label: {
                         Image(systemName: browser.isLoading ? "xmark" : "arrow.clockwise").frame(width: 30, height: 30).contentShape(Rectangle())
                     }.buttonStyle(.plain).help(browser.isLoading ? L("불러오기 중지") : L("페이지 새로고침"))
-                }.padding(.horizontal, Design.medium).padding(.vertical, 4).dockGlass(20)
-                    .overlay(RoundedRectangle(cornerRadius: Design.controlRadius).stroke(Design.divider))
+                }.padding(.horizontal, Design.medium).padding(.vertical, 3).background(Design.preview, in: Capsule())
+                    .overlay(Capsule().stroke(addressFocused ? Design.accent : Color.clear))
                 if browser.zoom != 1 {
                     Button("\(Int((browser.zoom * 100).rounded()))%") { browser.resetZoom() }
                         .font(Design.caption).help(L("browser.resetZoom") + " (⌘0)")
                 }
+                WorkspaceIcon(symbol: "square.stack", hint: L("browser.myCollections")) { model.showMyCollections() }
+                WorkspaceIcon(symbol: "arrow.down.circle", hint: L("browser.freshDownload"), active: browser.freshDownload) {
+                    browser.freshDownload.toggle()
+                }.disabled(browser.transferCount > 0)
                 Menu {
+                    Toggle(L("보관된 파일 우선"), isOn: $browser.preferStored).help(L("browser.reuseHelp"))
+                    Button(L("browser.freshDownload")) { browser.freshDownload.toggle() }.disabled(browser.transferCount > 0)
+                    Divider()
                     Button(L("browser.find")) { browser.showFind() }.keyboardShortcut("f", modifiers: .command)
                     Divider()
                     Button(L("browser.zoomIn")) { browser.changeZoom(1) }
@@ -114,21 +121,8 @@ struct MakerWorldView: View {
                     Divider()
                     Button(L("현재 주소 복사")) { browser.copyAddress() }
                     Button(L("브라우저에서 열기")) { browser.openInBrowser() }
-                } label: { Image(systemName: "ellipsis.circle") }.menuStyle(.borderlessButton).fixedSize().help(L("페이지 메뉴"))
+                } label: { Image(systemName: "ellipsis").frame(width: 26, height: 28) }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help(L("페이지 메뉴"))
             }.buttonStyle(.borderless)
-            HStack {
-                Label("MakerWorld", systemImage: "globe").font(Design.heading)
-                Spacer()
-                Button { model.showMyCollections() } label: {
-                    Label(L("browser.myCollections"), systemImage: "square.stack")
-                }.buttonStyle(.borderless)
-                Toggle(L("보관된 파일 우선"), isOn: $browser.preferStored).toggleStyle(.switch).controlSize(.small).font(Design.caption)
-                    .help(L("browser.reuseHelp"))
-                Button { browser.freshDownload.toggle() } label: {
-                    Label(L("browser.freshDownload"), systemImage: "arrow.down.circle")
-                }.buttonStyle(.bordered).disabled(browser.transferCount > 0)
-                    .help(L("browser.freshHint"))
-            }
         }.padding(.horizontal, Design.medium).padding(.vertical, Design.small)
     }
     private func focusAddress() {

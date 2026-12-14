@@ -7,55 +7,46 @@ struct ContentView: View {
     @StateObject private var browser = MakerWorldWorkspace()
     @State private var recordItem: ShelfItem?
     @State private var showBatchPrint = false
-    @Environment(\.controlActiveState) private var controlActiveState
-    @FocusState private var sidebarFocused: Bool
+    @State private var preview: ShelfItem?
+    @State private var panel = "desk.overview"
+    @State private var statusVisible = false
     var body: some View {
         NavigationSplitView {
-            sidebar
-                .navigationSplitViewColumnWidth(min: Design.sidebar, ideal: Design.sidebar, max: 260)
+            WorkspaceNavigation(model: model)
+                .navigationSplitViewColumnWidth(min: Design.sidebar, ideal: Design.sidebar, max: 280)
         } detail: {
-            if model.filter.isBrowser {
+            if model.filter == .workshop {
+                if let project = model.workshop {
+                    Workshop(model: model, project: project).id(project.id)
+                } else { ProgressView() }
+            } else if model.filter.isBrowser {
                 MakerWorldWorkspaceView(model: model, workspace: browser)
             } else if model.filter == .queue {
                 PrintQueueView(model: model)
             } else {
                 GeometryReader { geometry in
                     HStack(spacing: 0) {
-                        library.frame(maxWidth: .infinity, maxHeight: .infinity)
+                        library(width: geometry.size.width - (model.selectionMode || model.selected == nil ? 0 : inspectorWidth(geometry.size.width) + 1)).frame(maxWidth: .infinity, maxHeight: .infinity)
                         if !model.selectionMode, let item = model.selected {
                             Divider()
                             Group {
                                 if item.isTrashed { TrashInspector(model: model, item: item) }
-                                else { ItemInspector(model: model, item: item).id(item.id) }
-                            }.frame(width: min(360, max(280, geometry.size.width * 0.36)))
+                                else { ItemInspector(model: model, item: item, panel: $panel).id(item.id) }
+                            }.frame(width: inspectorWidth(geometry.size.width))
                         }
                     }.frame(width: geometry.size.width, height: geometry.size.height)
                 }
             }
         }
         .font(Design.body).foregroundStyle(Design.ink)
-        .toolbar {
-            ToolbarItemGroup {
-                if !model.filter.isBrowser {
-                    Button { model.chooseFolder() } label: { Label(L("import.folder"), systemImage: "folder.badge.plus") }.disabled(model.isWorking)
-                    Button { model.chooseFiles() } label: { Label(L("import.files"), systemImage: "plus") }.disabled(model.isWorking)
-                    if !model.selectionMode, let item = model.selected {
-                        if item.isTrashed {
-                            Button { Task { await model.restore(item.id) } } label: { Label(L("복원"), systemImage: "arrow.uturn.backward") }.disabled(model.isWorking)
-                        } else {
-                            CategoryMenu(model: model, item: item)
-                            Button(role: .destructive) { Task { await model.trash(item) } } label: { Label(L("휴지통으로 이동"), systemImage: "trash") }.disabled(model.isWorking)
-                        }
-                    }
-                    Button { Task { await model.refresh() } } label: { Label(L("refresh"), systemImage: "arrow.clockwise") }.disabled(model.isWorking)
-                }
-                Button { model.workshop = WorkshopProject(source: nil) } label: {
-                    Label(L("workshop.title"), systemImage: "cube.transparent")
-                }.help(L("workshop.title"))
-                Button { model.showSettings = true } label: { Label(L("settings"), systemImage: "gearshape") }
-            }
+        .sheet(item: $preview) { ModelPreview(item: $0, model: model) }
+        .task(id: model.statusMessage) {
+            guard !model.statusMessage.isEmpty else { statusVisible = false; return }
+            statusVisible = true
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            if !Task.isCancelled { statusVisible = false }
         }
-        .sheet(item: $model.workshop) { Workshop(model: model, project: $0) }
+        .task(id: model.preferences.projectsPath) { model.refreshChats() }
         .sheet(isPresented: $model.showSettings) { SettingsView(model: model) }
         .sheet(item: $model.categoryEditor) { request in CategoryEditorSheet(model: model, request: request) }
         .sheet(item: $model.fusionSelection) { selection in FusionSelectionSheet(model: model, selection: selection) }
@@ -87,90 +78,24 @@ struct ContentView: View {
             return true
         }
     }
-    private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: Design.small) {
-                Image(AppIdentity.logo).resizable().interpolation(.high).scaledToFit()
-                    .frame(width: 40, height: 40).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: Design.tiny) {
-                    Text(AppIdentity.displayName).font(Design.heading)
-                    Text(L("sidebar.subtitle")).font(Design.caption).foregroundStyle(Design.secondary)
-                }
-            }.padding(Design.large)
-            List(selection: Binding<ShelfFilter?>(get: { model.filter }, set: { if let value = $0 { model.selectFilter(value) } })) {
-                Section(L("탐색")) {
-                    exploreRow(.makerWorld, icon: "globe")
-                    exploreRow(.makerWorldCollections, icon: "square.stack")
-                }
-                Section(L("sidebar.library")) {
-                    sideRow(.queue, icon: "list.number", count: model.printQueue.count)
-                    sideRow(.all, icon: "square.grid.2x2", count: model.items.count)
-                    sideRow(.favorites, icon: "star", count: model.items.filter(\.favorite).count)
-                    sideRow(.printed, icon: "checkmark.circle", count: model.printedCount)
-                    sideRow(.unprinted, icon: "tray", count: model.items.count - model.printedCount)
-                    sideRow(.duplicates, icon: "square.on.square", count: model.items.filter { model.copyCount($0) > 1 }.count)
-                }
-                Section {
-                    sideRow(.uncategorized, icon: "tray", count: model.items.filter { $0.categoryID == nil }.count)
-                    ForEach(model.categories) { category in
-                        sideRow(.category(category.id), icon: "folder", count: model.items.filter { $0.categoryID == category.id }.count, title: category.name)
-                            .contextMenu {
-                                Button(L("이름 변경…")) { model.categoryEditor = CategoryEditRequest(category: category) }
-                                Button(L("분류 삭제 · 모델 유지"), role: .destructive) { Task { await model.deleteCategory(category) } }
-                            }
-                    }
-                    Button { model.categoryEditor = CategoryEditRequest() } label: { Label(L("새 분류"), systemImage: "folder.badge.plus") }
-                        .buttonStyle(.plain).foregroundStyle(Design.accent)
-                } header: { Text(L("분류")) }
-                Section { sideRow(.trash, icon: "trash", count: model.trashedItems.count) }
-                Section(L("tags")) {
-                    if model.allTags.isEmpty { Text(L("tags.empty")).font(Design.caption).foregroundStyle(Design.secondary) }
-                    ForEach(model.allTags, id: \.self) { tag in sideRow(.tag(tag), icon: "tag", count: model.items.filter { $0.tags.contains(tag) }.count) }
-                }
-            }.listStyle(.sidebar).scrollContentBackground(.hidden).focused($sidebarFocused)
-            VStack(alignment: .leading, spacing: Design.small) {
-                Label(L("local.storage"), systemImage: "internaldrive").font(Design.value)
-                Text(String(format: L("folder.count"), model.preferences.folders.count)).font(Design.caption).foregroundStyle(Design.secondary)
-                Button(L("manage.folders")) { model.showSettings = true }.buttonStyle(.link).font(Design.caption)
-            }.frame(maxWidth: .infinity, alignment: .leading).padding(14).dockGlass().padding(12)
-        }
+    private func inspectorWidth(_ width: CGFloat) -> CGFloat {
+        min(356, max(282, width * 0.305))
     }
-    private func exploreRow(_ filter: ShelfFilter, icon: String) -> some View {
-        Button { model.selectFilter(filter) } label: {
-            Label { Text(filter.title) } icon: { Image(systemName: icon).foregroundStyle(model.filter == filter ? Color.white : Design.accent) }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, Design.tiny).contentShape(Rectangle())
-                .foregroundStyle(model.filter == filter ? Color.white : Design.ink)
-        }.buttonStyle(.plain)
-            .listRowBackground(RoundedRectangle(cornerRadius: 8).fill(model.filter == filter ? Design.action : Color.clear))
-            .help(L("browser.sidebarHelp"))
+
+    private var importMenu: some View {
+        Menu {
+            Button(L("import.files")) { model.chooseFiles() }
+            Button(L("import.folder")) { model.chooseFolder() }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "plus")
+                Text(L("desk.import")).font(.system(size: 13, weight: .semibold))
+            }.foregroundStyle(Design.canvas).padding(.horizontal, 12).frame(height: 33)
+                .background(Design.ink, in: RoundedRectangle(cornerRadius: 10))
+        }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().disabled(model.isWorking)
     }
-    private func sideRow(_ filter: ShelfFilter, icon: String, count: Int? = nil, title: String? = nil) -> some View {
-        // Match the native blue selection; keep the inactive gray selection readable.
-        let highlighted = model.filter == filter && sidebarFocused && controlActiveState != .inactive
-        return HStack {
-            Label { Text(title ?? filter.title) } icon: { Image(systemName: icon).foregroundStyle(highlighted ? Color.white : Design.accent) }
-                .foregroundStyle(highlighted ? Color.white : Design.ink)
-            Spacer()
-            if let count {
-                Text("\(count)").foregroundStyle(highlighted ? Color.white : Design.secondary)
-                    .monospacedDigit().font(Design.caption)
-            }
-        }.tag(filter).padding(.vertical, Design.tiny)
-    }
-    private var libraryTitle: some View {
-        VStack(alignment: .leading, spacing: Design.small) {
-            Text(model.filterTitle).font(Design.title)
-            Text(String(format: L("library.count"), model.visibleItems.count)).font(Design.body).foregroundStyle(Design.secondary)
-        }.fixedSize(horizontal: false, vertical: true)
-    }
-    private var libraryTools: some View {
-        HStack(spacing: Design.small) {
-            Toggle(isOn: $model.groupVersions) { Image(systemName: "square.stack.3d.up") }
-                .toggleStyle(.button).help(L("project.group")).disabled(model.selectionMode || model.filter == .trash)
-            Button(model.selectionMode ? L("done") : L("batch.select")) {
-                if model.selectionMode { model.endSelection() } else { model.selectionMode = true }
-            }.disabled(model.isWorking)
+    private func libraryTools(compact: Bool) -> some View {
+        HStack(spacing: 5) {
             Menu {
                 ForEach(ShelfSort.allCases, id: \.self) { order in
                     Button { model.sort = order } label: {
@@ -178,87 +103,128 @@ struct ContentView: View {
                         else { Text(order.title) }
                     }
                 }
-            } label: { Label(model.sort.title, systemImage: "arrow.up.arrow.down") }.menuStyle(.borderlessButton)
-            Spacer(minLength: 0)
-            Picker(L("view.mode"), selection: $model.listMode) {
-                Image(systemName: "square.grid.2x2").tag(false)
-                Image(systemName: "list.bullet").tag(true)
-            }.pickerStyle(.segmented).labelsHidden().frame(width: 76)
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.up.arrow.down")
+                    if !compact { Text(model.sort.title).font(Design.value) }
+                    Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
+                }.foregroundStyle(Design.ink).padding(.horizontal, 7).frame(height: 32).contentShape(Rectangle())
+            }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help(model.sort.title)
+            Rectangle().fill(Design.divider).frame(width: 1, height: 18).padding(.horizontal, 3)
+            WorkspaceIcon(symbol: "square.stack", hint: L("project.group"), active: model.groupVersions && !model.selectionMode && model.filter != .trash) {
+                model.groupVersions.toggle()
+            }.disabled(model.selectionMode || model.filter == .trash)
+            WorkspaceIcon(symbol: "square.grid.2x2", hint: L("desk.grid"), active: !model.listMode) { model.listMode = false }
+            WorkspaceIcon(symbol: "list.bullet", hint: L("desk.list"), active: model.listMode) { model.listMode = true }
         }
     }
-    private var library: some View {
-        let groups = model.projects
-        return VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: Design.regular) {
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .top, spacing: Design.regular) { libraryTitle; Spacer(minLength: Design.small); libraryTools }
-                    VStack(alignment: .leading, spacing: Design.medium) { libraryTitle; libraryTools }
-                }
 
+    private func library(width: CGFloat) -> some View {
+        let groups = model.projects
+        let inset: CGFloat = width < 490 ? 16 : 26
+        let spacing: CGFloat = width < 490 ? 12 : 18
+        let available = max(width - 2 * inset, 1)
+        let columns = max(1, Int((available + spacing) / (width < 490 ? 168 : 211)))
+        let cardWidth = (available - CGFloat(columns - 1) * spacing) / CGFloat(columns)
+        return VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 17) {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(model.filterTitle).font(width < 480 ? Design.detailTitle : Design.title)
+                            .tracking(-0.6).lineLimit(1).help(model.filterTitle)
+                        if groups.rows.count != model.visibleItems.count {
+                            Text(String(format: L("desk.projectCount"), groups.rows.count, model.visibleItems.count))
+                                .font(Design.caption).foregroundStyle(Design.secondary)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    Button(model.selectionMode ? L("done") : L("batch.select")) {
+                        if model.selectionMode { model.endSelection() } else { model.selectionMode = true }
+                    }.buttonStyle(WorkspaceButton(kind: .outline, height: 33)).disabled(model.isWorking)
+                    if model.filter != .trash && !model.selectionMode { importMenu }
+                }
+                HStack(spacing: 8) {
+                    LibrarySearch(query: $model.search, compact: width < 560)
+                    Spacer(minLength: 0)
+                    libraryTools(compact: width < 550)
+                }
                 if model.filter == .trash {
                     Text(L("MakerDock 보관 파일을 휴지통에 보관합니다. 복원하면 분류·메모·출력 기록도 돌아옵니다. 외부 원본은 유지됩니다."))
                         .font(Design.caption).foregroundStyle(Design.secondary)
                 }
-                HStack(spacing: Design.small) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(Design.secondary)
-                    TextField(L("search.placeholder"), text: $model.search).textFieldStyle(.plain)
-                    if !model.search.isEmpty { Button { model.search = "" } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.plain) }
-                }.padding(Design.medium).dockGlass(22)
                 if model.selectionMode { LibrarySelectionBar(model: model, showPrint: $showBatchPrint) }
-            }.padding(Design.large)
-            if model.visibleItems.isEmpty {
+            }.padding(.horizontal, inset).padding(.vertical, 21)
+            if groups.rows.isEmpty {
                 Spacer()
                 VStack(spacing: Design.regular) {
                     Image(systemName: model.filter == .trash ? "trash" : model.items.isEmpty ? "shippingbox" : "magnifyingglass").font(.system(size: Design.jumbo)).foregroundStyle(Design.secondary)
-                    Text(model.filter == .trash && model.search.isEmpty ? L("휴지통이 비어 있습니다") : model.items.isEmpty ? L("empty.title") : L("search.empty")).font(Design.heading)
+                    Text(model.filter == .trash && model.search.isEmpty ? L("휴지통이 비어 있습니다") : model.items.isEmpty ? L("desk.pick") : L("search.empty")).font(Design.heading)
                     Text(model.filter == .trash && model.search.isEmpty ? L("삭제한 모델을 여기에서 복원할 수 있습니다.") : model.items.isEmpty ? L("empty.description") : L("search.retry")).multilineTextAlignment(.center).foregroundStyle(Design.secondary)
-                    if model.items.isEmpty && model.filter != .trash { Button(L("import.folder")) { model.chooseFolder() }.buttonStyle(.borderedProminent).tint(Design.action).foregroundStyle(Color.white).disabled(model.isWorking) }
+                    if model.items.isEmpty && model.filter != .trash { Button(L("import.folder")) { model.chooseFolder() }.buttonStyle(WorkspaceButton(kind: .primary)).disabled(model.isWorking) }
                     else { Button(L("filter.reset")) { model.search = ""; model.filter = .all } }
                 }.padding(Design.xlarge)
                 Spacer()
             } else {
                 ScrollView {
                     if model.listMode {
-                        LazyVStack(spacing: Design.small) { ForEach(groups.rows) { item in modelRow(item).overlay(alignment: .topTrailing) { groups.badge(item) } } }.padding(.horizontal, Design.large)
-                    } else {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: Design.cardMin, maximum: Design.cardMax), spacing: Design.regular)], spacing: Design.regular) {
+                        LazyVStack(spacing: 2) {
                             ForEach(groups.rows) { item in
-                                ModelCard(item: item, imageURL: model.imageURL(item), selected: model.selectionMode ? model.selectedIDs.contains(item.id) : model.selectionID == item.id, printed: model.isPrinted(item), estimate: model.displayedEstimate(item), selectionMode: model.selectionMode) { model.selectItem(item) }
-                                    .overlay(alignment: .topLeading) { groups.badge(item) }
+                                modelRow(item, versions: groups.versions[item.id]?.count ?? 1, compact: width < 510)
+                            }
+                        }.padding(.horizontal, inset).padding(.bottom, 24)
+                    } else {
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 0), spacing: spacing, alignment: .top), count: columns), spacing: 23) {
+                            ForEach(groups.rows) { item in
+                                ModelCard(item: item, imageURL: model.imageURL(item),
+                                          selected: model.selectionMode ? model.selectedIDs.contains(item.id) : model.selectionID == item.id,
+                                          printed: model.isPrinted(item), estimate: model.displayedEstimate(item),
+                                          selectionMode: model.selectionMode, versions: groups.versions[item.id]?.count ?? 1,
+                                          imageHeight: max(112, min(258, cardWidth * 0.74)),
+                                          select: { model.selectItem(item) },
+                                          showVersions: { model.selectItem(item); panel = "desk.files" },
+                                          inspect: { preview = item },
+                                          favorite: { model.toggleFavorite(item) })
                                     .contextMenu { itemMenu(item) }
                             }
-                        }.padding(.horizontal, Design.large).padding(.bottom, Design.large)
+                        }.padding(.horizontal, inset).padding(.top, 4).padding(.bottom, 36)
                     }
                 }
             }
-            Divider()
-            HStack(spacing: Design.small) {
-                if model.isWorking { ProgressView().controlSize(.small) }
-                else { Image(systemName: "checkmark.circle").foregroundStyle(Design.accent) }
-                Text(model.statusMessage.isEmpty ? L("status.ready") : model.statusMessage).lineLimit(1)
-                if let id = model.lastTrashedID {
-                    Button(L("삭제 취소")) { Task { await model.restore(id) } }.buttonStyle(.link).disabled(model.isWorking)
+        }.frame(maxWidth: .infinity, maxHeight: .infinity).background(Design.canvas)
+            .overlay(alignment: .bottom) {
+                if model.isWorking || statusVisible || model.lastTrashedID != nil {
+                    HStack(spacing: 9) {
+                        if model.isWorking { ProgressView().controlSize(.small) }
+                        else { Image(systemName: "checkmark.circle") }
+                        Text(model.statusMessage).lineLimit(1)
+                        if let id = model.lastTrashedID {
+                            Button(L("삭제 취소")) { Task { await model.restore(id) } }.buttonStyle(.link).disabled(model.isWorking)
+                            WorkspaceIcon(symbol: "xmark", hint: L("done")) { model.lastTrashedID = nil }
+                        }
+                    }.font(Design.caption).padding(.horizontal, 14).padding(.vertical, 9)
+                        .background(.regularMaterial, in: Capsule()).dockGlass(22).padding(14)
                 }
-                Spacer()
-                if model.duplicateCount > 0 { Text(String(format: L("duplicates.merged"), model.duplicateCount)).lineLimit(1) }
-            }.font(Design.caption).foregroundStyle(Design.secondary).padding(Design.medium)
-        }.background(Design.canvas)
+            }
     }
-    private func modelRow(_ item: ShelfItem) -> some View {
-        Button { model.selectItem(item) } label: {
-            HStack(spacing: Design.regular) {
-                if model.selectionMode { Image(systemName: model.selectedIDs.contains(item.id) ? "checkmark.circle.fill" : "circle").foregroundStyle(Design.accent) }
-                ModelImage(url: model.imageURL(item)).frame(width: Design.hero, height: Design.hero)
-                VStack(alignment: .leading, spacing: Design.tiny) {
-                    Text(item.title).font(Design.value).lineLimit(1)
-                    Text(item.profileTitle ?? item.readableName).font(Design.caption).foregroundStyle(Design.secondary).lineLimit(1)
+    private func modelRow(_ item: ShelfItem, versions: Int, compact: Bool) -> some View {
+        let selected = model.selectionMode ? model.selectedIDs.contains(item.id) : model.selectionID == item.id
+        return Button { model.selectItem(item) } label: {
+            HStack(spacing: 12) {
+                if model.selectionMode { Image(systemName: selected ? "checkmark.circle.fill" : "circle").foregroundStyle(Design.accent) }
+                CoverArt(url: model.imageURL(item)).frame(width: 64, height: 52).clipShape(RoundedRectangle(cornerRadius: 8))
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(item.title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                    Text(item.readableName).font(Design.caption).foregroundStyle(Design.secondary).lineLimit(1).truncationMode(.middle)
                 }
-                Spacer()
-                EstimateLabel(estimate: model.displayedEstimate(item))
-                if model.isPrinted(item) { Label(L("출력 완료"), systemImage: "checkmark.circle.fill").foregroundStyle(Design.accent).font(Design.caption) }
+                Spacer(minLength: 0)
+                if versions > 1 { Label("\(versions)", systemImage: "square.stack").font(Design.caption) }
+                if !compact { Text(item.materials.first ?? "—").foregroundStyle(Design.secondary).font(Design.caption) }
+                if let estimate = model.displayedEstimate(item) { Text(timeText(estimate.seconds)).font(Design.caption).monospacedDigit() }
+                if model.isPrinted(item) { Image(systemName: "checkmark.circle").foregroundStyle(Design.accent).help(L("출력 완료")) }
                 if item.favorite { Image(systemName: "star.fill").foregroundStyle(Design.accent) }
-            }.padding(Design.medium).background((model.selectionMode ? model.selectedIDs.contains(item.id) : model.selectionID == item.id) ? Design.selection : Design.surface, in: RoundedRectangle(cornerRadius: Design.imageRadius))
-        }.buttonStyle(.plain).contextMenu { itemMenu(item) }
+            }.frame(maxWidth: .infinity)
+        }.buttonStyle(WorkspaceButton(kind: selected ? .selected : .quiet, height: 68, inset: 8))
+            .contextMenu { itemMenu(item) }
     }
     @ViewBuilder private func itemMenu(_ item: ShelfItem) -> some View {
         if model.selectionMode {
@@ -267,6 +233,8 @@ struct ContentView: View {
             Button(L("복원")) { Task { await model.restore(item.id) } }.disabled(model.isWorking)
             Button(L("finder.reveal")) { model.reveal(item) }
         } else {
+        Button(L("mesh.preview")) { preview = item }
+        Button(L("workshop.title")) { model.openWorkshop(item) }
         CategoryMenu(model: model, item: item)
         Divider()
         Button(model.isQueued(item) ? L("queue.show") : L("queue.add")) {
@@ -287,9 +255,12 @@ struct ContentView: View {
 
 struct ModelImage: View {
     let url: URL?
+    var plateStage = false
     var body: some View {
         ZStack {
-            Design.preview
+            if plateStage {
+                LinearGradient(colors: [Color(white: 0.925), Color(white: 0.80)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            } else { Design.preview }
             if let url, let image = ThumbnailCache.shared.image(at: url) {
                 Image(nsImage: image).resizable().scaledToFit().padding(Design.small)
             } else {
@@ -305,43 +276,5 @@ struct ModelImage: View {
         if let image = cache.object(forKey: url.path as NSString) { return image }
         guard let image = NSImage(contentsOf: url) else { return nil }
         cache.setObject(image, forKey: url.path as NSString); return image
-    }
-}
-struct ModelCard: View {
-    let item: ShelfItem
-    let imageURL: URL?
-    let selected: Bool
-    let printed: Bool
-    let estimate: PrintEstimate?
-    var selectionMode = false
-    let action: () -> Void
-    @State private var hover = false
-    var body: some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 0) {
-                ModelImage(url: imageURL).frame(height: Design.imageHeight)
-                    .overlay(alignment: .topLeading) {
-                        if selectionMode { Image(systemName: selected ? "checkmark.circle.fill" : "circle").font(.title2).foregroundStyle(Design.accent).padding(Design.tiny).background(Design.surface, in: Circle()).padding(Design.small) }
-                    }
-                    .overlay(alignment: .topTrailing) {
-                        if item.favorite { Image(systemName: "star.fill").foregroundStyle(Design.accent).padding(Design.small).background(Design.surface, in: Circle()).padding(Design.small) }
-                    }
-                VStack(alignment: .leading, spacing: Design.small) {
-                    Text(item.title).font(Design.value).lineLimit(2).frame(height: Design.xlarge, alignment: .topLeading).frame(maxWidth: .infinity, alignment: .leading)
-                    HStack(spacing: Design.tiny) {
-                        Text(item.materials.first ?? L("material.unknown"))
-                        Text("·")
-                        Text(item.plates.count == 1 ? L("plates.single") : String(format: L("plates.count"), item.plates.count))
-                        Spacer(minLength: 0)
-                        if printed { Label(L("출력 완료"), systemImage: "checkmark.circle.fill").foregroundStyle(Design.accent).fixedSize() }
-                    }.font(Design.caption).foregroundStyle(Design.secondary)
-                    EstimateLabel(estimate: estimate)
-                }.padding(Design.medium)
-            }
-            .background(selected || hover ? Design.selection : Design.surface.opacity(0.86))
-            .clipShape(RoundedRectangle(cornerRadius: Design.cardRadius))
-            .overlay(RoundedRectangle(cornerRadius: Design.cardRadius).strokeBorder(selected ? Design.accent : Design.divider, lineWidth: selected ? 2 : 1))
-            .shadow(color: Design.shadow.opacity(selected || hover ? 0.15 : 0.06), radius: selected || hover ? 12 : 5, y: 3)
-        }.buttonStyle(.plain).onHover { hover = $0 }.help(item.title)
     }
 }

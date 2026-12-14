@@ -218,7 +218,7 @@ struct MakerWorldWorkspaceView: View {
                     Button(L("browser.previousTab")) { workspace.step(-1) }.keyboardShortcut("[", modifiers: [.command, .shift])
                 } label: { Image(systemName: "chevron.down").frame(width: 24, height: 32) }
                     .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help(L("browser.tabMenu")).accessibilityLabel(L("browser.tabMenu"))
-            }.padding(.horizontal, Design.medium).dockGlass().padding(.horizontal, 10).padding(.vertical, 5)
+            }.padding(.horizontal, Design.medium).padding(.vertical, 3).background(Design.sidebarSurface)
             Divider()
             if let tab = workspace.active {
                 MakerWorldView(model: model, browser: tab.browser).id(tab.id)
@@ -246,7 +246,7 @@ private struct MakerWorldTabView: View {
                 .buttonStyle(.plain).disabled(browser.isTransferring).help(L("browser.closeTab")).accessibilityLabel(L("browser.closeTab"))
         }.font(Design.caption).frame(width: width)
             .foregroundStyle(selected ? Design.ink : Design.secondary)
-            .background(selected ? Design.surface : Color.clear, in: RoundedRectangle(cornerRadius: 8))
+            .background(selected ? Design.canvas : Color.clear, in: RoundedRectangle(cornerRadius: 9))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(selected ? Design.divider : Color.clear))
             .help(browser.title + "\n" + browser.currentURL.absoluteString)
             .accessibilityAddTraits(selected ? .isSelected : [])

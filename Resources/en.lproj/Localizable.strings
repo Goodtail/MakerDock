@@ -680,3 +680,86 @@
 "project.modelChange" = "Model data changed";
 
 "project.settingsChange" = "Settings changed";
+
+"desk.new" = "New 3D project";
+"desk.import" = "Import";
+"desk.overview" = "Overview";
+"desk.files" = "Files & versions";
+"desk.records" = "Notes & prints";
+"desk.time" = "Print time";
+"desk.weight" = "Weight";
+"desk.more" = "More options";
+"desk.search" = "Search models, materials, tags";
+"desk.queue" = "Queue";
+"desk.done" = "Log print";
+"desk.newchat" = "What are you making?";
+"desk.chat" = "Assistant";
+"desk.pick" = "Drop files here or import";
+"desk.appearance" = "General";
+"desk.connection" = "Integrations";
+"desk.shortpreview" = "View 3D";
+"desk.material" = "Material";
+"desk.print" = "Printer";
+"desk.library" = "Library";
+"desk.projectCount" = "%d projects · %d files";
+"desk.grid" = "Grid view";
+"desk.list" = "List view";
+"desk.find" = "Search";
+"desk.tray" = "Design a small tray";
+"desk.trayPrompt" = "Make an 80 × 50 × 25 mm tray with 2 mm walls.";
+"desk.models" = "Find on MakerWorld";
+"desk.modelPrompt" = "Suggest desk organizers on MakerWorld.";
+"desk.attach" = "Attach image";
+
+"chat.new" = "New chat";
+"chat.recent" = "Recent chats";
+"chat.find" = "Search chats";
+"chat.none" = "No saved chats";
+"chat.noresult" = "No matching chats";
+"chat.model" = "Edit model";
+"chat.hide" = "Back to chat";
+"chat.send" = "Send";
+"chat.wait" = "Thinking…";
+"chat.saved" = "Saved on this Mac";
+"chat.recovered" = "The last message was interrupted. Review it before resending.";
+"chat.unavailable" = "Source model missing. Only chat is available.";
+"chat.welcome" = "What would you like to make?";
+"chat.open" = "Open project folder";
+"chat.name" = "Rename";
+"chat.stop" = "Stop generating";
+
+"chat.gpt" = "GPT model";
+"chat.effort" = "Reasoning effort";
+"chat.default" = "Default";
+"chat.reload" = "Refresh model list";
+"chat.pickAgain" = "Choose an available model and reasoning effort.";
+"chat.noModels" = "Model list unavailable. Codex defaults are available.";
+
+"case.lid" = "Lid";
+
+"case.open" = "None";
+
+"case.fitted" = "Inset";
+
+"case.hinged" = "Hinged";
+
+"case.gap" = "Side gap";
+
+"case.assembly" = "Assembly";
+
+"case.layout" = "Print layout";
+
+"case.angle" = "Opening angle";
+
+"case.pin" = "Use a separate 1.75 mm filament pin. Test channel bridging and free rotation first.";
+
+"case.fit" = "2.5 mm lip · Print lid face down. Test fit first.";
+
+"case.cavity" = "Interior";
+
+"case.invalid" = "Use walls ≥1.2 mm and a 0.15–0.6 mm side gap. Allow ≥3 mm depth and lip space for inset lids or ≥24 mm width and ≥6 mm height for hinges.";
+"update.title" = "Software Update";
+"update.check" = "Check for Updates…";
+"update.auto" = "Check for updates daily";
+"update.download" = "Download automatically and install when quitting";
+"update.note" = "Updates come from GitHub. You may be asked to approve installation.";

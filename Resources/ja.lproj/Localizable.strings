@@ -680,3 +680,86 @@
 "project.modelChange" = "モデルデータ変更";
 
 "project.settingsChange" = "設定変更";
+
+"desk.new" = "新規3Dプロジェクト";
+"desk.import" = "読み込む";
+"desk.overview" = "概要";
+"desk.files" = "ファイルと版";
+"desk.records" = "メモと履歴";
+"desk.time" = "予想時間";
+"desk.weight" = "使用量";
+"desk.more" = "その他";
+"desk.search" = "モデル、素材、タグを検索";
+"desk.queue" = "キューに追加";
+"desk.done" = "印刷を記録";
+"desk.newchat" = "何を作りますか？";
+"desk.chat" = "アシスタント";
+"desk.pick" = "ファイルをドロップまたは読み込む";
+"desk.appearance" = "一般";
+"desk.connection" = "連携";
+"desk.shortpreview" = "3D表示";
+"desk.material" = "素材";
+"desk.print" = "プリンター";
+"desk.library" = "ライブラリ";
+"desk.projectCount" = "%d件のプロジェクト・%d個のファイル";
+"desk.grid" = "グリッド表示";
+"desk.list" = "リスト表示";
+"desk.find" = "検索";
+"desk.tray" = "小さなトレーを作る";
+"desk.trayPrompt" = "80 × 50 × 25 mm、壁の厚さが2 mmのトレーを作って。";
+"desk.models" = "MakerWorldで探す";
+"desk.modelPrompt" = "MakerWorldでデスク整理に使えるモデルを探して。";
+"desk.attach" = "画像を添付";
+
+"chat.new" = "新しいチャット";
+"chat.recent" = "最近のチャット";
+"chat.find" = "チャットを検索";
+"chat.none" = "保存したチャットはありません";
+"chat.noresult" = "該当するチャットはありません";
+"chat.model" = "モデル編集";
+"chat.hide" = "チャットに戻る";
+"chat.send" = "送信";
+"chat.wait" = "回答を作成中…";
+"chat.saved" = "このMacに保存済み";
+"chat.recovered" = "前回のメッセージは中断されました。確認してから再送してください。";
+"chat.unavailable" = "元のモデルが見つかりません。チャットのみ表示します。";
+"chat.welcome" = "何を作りましょうか？";
+"chat.open" = "プロジェクトフォルダを開く";
+"chat.name" = "名前を変更";
+"chat.stop" = "回答を停止";
+
+"chat.gpt" = "GPTモデル";
+"chat.effort" = "推論の強度";
+"chat.default" = "デフォルト";
+"chat.reload" = "モデル一覧を更新";
+"chat.pickAgain" = "利用できるモデルと推論の強度を選んでください。";
+"chat.noModels" = "モデル一覧を取得できません。Codexの既定値は使用できます。";
+
+"case.lid" = "ふた";
+
+"case.open" = "なし";
+
+"case.fitted" = "はめ込み";
+
+"case.hinged" = "ヒンジ";
+
+"case.gap" = "片側の隙間";
+
+"case.assembly" = "組立表示";
+
+"case.layout" = "印刷配置";
+
+"case.angle" = "開き角度";
+
+"case.pin" = "別途1.75 mmのフィラメントを軸に使用し、穴のブリッジと回転を試し刷りで確認してください。";
+
+"case.fit" = "差し込み深さ2.5 mm。ふたの表面を下にして、はめ合いをテストしてください。";
+
+"case.cavity" = "内寸";
+
+"case.invalid" = "壁厚1.2 mm以上、隙間0.15～0.6 mm。はめ込みは内寸深さ3 mm以上と縁の余白、ヒンジは幅24 mm、高さ6 mm以上が必要です。";
+"update.title" = "ソフトウェアアップデート";
+"update.check" = "アップデートを確認…";
+"update.auto" = "毎日アップデートを確認";
+"update.download" = "自動でダウンロードして終了時にインストール";
+"update.note" = "GitHub から更新を取得します。インストールに許可が必要な場合はお知らせします。";

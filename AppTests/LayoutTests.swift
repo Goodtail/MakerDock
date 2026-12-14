@@ -61,3 +61,68 @@ final class LayoutTests: XCTestCase {
         }
     }
 }
+
+extension LayoutTests {
+    @MainActor func testWorkspaceThemes() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let model = LibraryViewModel(rootOverride: root)
+        model.items = (0..<12).map { index in
+            ShelfItem(id: "model-\(index)", title: "Desk organizer · stackable drawer \(index)",
+                      filename: "Drawer \(index).3mf", filePath: "Files/Drawer \(index).3mf",
+                      designer: "Maker", materials: ["PLA", "PETG"],
+                      plates: [PlateRecord(id: "1", name: "Tray", estimatedSeconds: 3800)],
+                      favorite: index.isMultiple(of: 3))
+        }
+        for title in ["책상 아래 케이블 홀더", "칸막이 수납함", "작은 공구 트레이"] {
+            let folder = model.workshopRoot.appendingPathComponent(title + " ◆ 001/Workshop", isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let turns = [WorkshopTurn(question: "Make a small tray.", reply: WorkshopReply(
+                message: "Tray", shape: ShapeDraft(kind: .tray, x: 80, y: 50, z: 25)))]
+            try WorkshopSession(title: title, turns: turns).write(to: folder)
+        }
+        model.chats = WorkshopEntry.discover(in: model.workshopRoot)
+        model.categories = [LibraryCategory(name: "데스크 정리"), LibraryCategory(name: "생활 소품"), LibraryCategory(name: "도구")]
+        model.selectionID = model.items.first?.id
+        model.printQueue = model.items.prefix(3).map { PrintQueueEntry(id: $0.id) }
+        let captures = FileManager.default.temporaryDirectory.appendingPathComponent("MakerDock-LayoutQA.noindex")
+        try FileManager.default.createDirectory(at: captures, withIntermediateDirectories: true)
+        let cases: [(name: String, width: CGFloat, dark: Bool)] = [
+            ("wide", 1390, false), ("medium", 1150, true), ("compact", 860, false),
+            ("list", 1240, true), ("queue", 1200, false), ("selection", 860, true),
+            ("chat", 1240, false), ("history", 1240, true), ("smallchat", 860, false), ("editor", 1390, true), ("smallEditor", 860, false)
+        ]
+        for (name, width, dark) in cases {
+            model.filter = name == "queue" ? .queue : .all
+            model.listMode = name == "list"
+            model.selectionMode = name == "selection"
+            if name == "chat" || name == "smallchat" { model.newChat() }
+            if name == "history" { model.selectChat(try XCTUnwrap(model.chats.first)) }
+            if name == "editor" || name == "smallEditor" {
+                let chat = try XCTUnwrap(name == "editor" ? model.chats.last : model.chats.dropFirst().first)
+                var record = try XCTUnwrap(WorkshopSession.load(at: chat.directory))
+                record.modeling = true
+                try record.write(to: chat.directory)
+                model.selectChat(chat)
+            }
+            let screen = ContentView(model: model)
+            let host = NSHostingView(rootView: screen.environment(\.locale, Locale(identifier: "ko")).preferredColorScheme(dark ? .dark : .light))
+            let rect = NSRect(x: 0, y: 0, width: width, height: width == 860 ? 690 : 850)
+            let window = NSWindow(contentRect: rect, styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+            window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            window.isReleasedWhenClosed = false
+            window.contentView = host
+            window.setContentSize(rect.size)
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(nanoseconds: 180_000_000)
+            host.layoutSubtreeIfNeeded()
+            XCTAssertLessThanOrEqual(host.fittingSize.width, width, name)
+            XCTAssertEqual(host.bounds.width, width, accuracy: 1, name)
+            XCTAssertLessThanOrEqual(host.fittingSize.height, rect.height, name)
+            let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: rep)
+            try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: captures.appendingPathComponent("workspace-" + name + ".png"))
+            window.close()
+        }
+    }
+}
