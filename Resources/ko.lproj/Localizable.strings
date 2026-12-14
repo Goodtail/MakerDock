@@ -758,3 +758,8 @@
 "case.cavity" = "내부";
 
 "case.invalid" = "뚜껑은 벽 두께 1.2mm 이상, 한쪽 여유 0.15~0.6mm가 필요합니다. 끼움형은 내부 깊이 3mm 이상과 턱 공간, 경첩형은 폭 24mm, 높이 6mm 이상을 확보하세요.";
+"update.title" = "소프트웨어 업데이트";
+"update.check" = "업데이트 확인…";
+"update.auto" = "매일 업데이트 확인";
+"update.download" = "자동으로 다운로드하고 앱을 종료할 때 설치";
+"update.note" = "업데이트는 GitHub에서 받습니다. 설치에 권한이 필요하면 안내가 표시됩니다.";

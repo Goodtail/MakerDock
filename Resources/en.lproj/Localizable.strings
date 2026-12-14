@@ -758,3 +758,8 @@
 "case.cavity" = "Interior";
 
 "case.invalid" = "Use walls ≥1.2 mm and a 0.15–0.6 mm side gap. Allow ≥3 mm depth and lip space for inset lids or ≥24 mm width and ≥6 mm height for hinges.";
+"update.title" = "Software Update";
+"update.check" = "Check for Updates…";
+"update.auto" = "Check for updates daily";
+"update.download" = "Download automatically and install when quitting";
+"update.note" = "Updates come from GitHub. You may be asked to approve installation.";

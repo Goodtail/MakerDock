@@ -6,6 +6,7 @@ struct PlateShelfApp: App {
     @AppStorage("MakerDockLanguage") private var language = ""
     @AppStorage("MakerDockAppearance") private var appearance = "system"
     @StateObject private var model = LibraryViewModel()
+    @StateObject private var updates = AppUpdates.shared
     var body: some Scene {
         WindowGroup {
             ContentView(model: model).id(language)
@@ -22,6 +23,11 @@ struct PlateShelfApp: App {
         .windowResizability(.contentMinSize)
         .defaultSize(width: Design.windowWidth, height: Design.windowHeight)
         .commands {
+            CommandGroup(after: .appInfo) {
+                if updates.available {
+                    Button(L("update.check")) { updates.check() }.disabled(!updates.canCheck)
+                }
+            }
             CommandGroup(replacing: .appSettings) {
                 Button(L("settings")) { model.openSettings(.general) }.keyboardShortcut(",")
             }

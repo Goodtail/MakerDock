@@ -758,3 +758,8 @@
 "case.cavity" = "内尺寸";
 
 "case.invalid" = "壁厚至少 1.2 mm，单侧间隙 0.15–0.6 mm。嵌入式需深度至少 3 mm 和凸缘空间，铰链式需宽至少 24 mm、高至少 6 mm。";
+"update.title" = "软件更新";
+"update.check" = "检查更新…";
+"update.auto" = "每天检查更新";
+"update.download" = "自动下载并在退出时安装";
+"update.note" = "更新来自 GitHub。需要安装权限时会提示你。";

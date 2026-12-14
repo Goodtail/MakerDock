@@ -2,6 +2,9 @@ name: makerdock-desktop
 options:
   developmentLanguage: ko
 packages:
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.11.0
   PlateShelfCore:
     path: Core
 settings:
@@ -41,6 +44,7 @@ targets:
       - path: THIRD_PARTY_NOTICES.md
         buildPhase: resources
     dependencies:
+      - package: Sparkle
       - package: PlateShelfCore
     settings:
       base:
@@ -60,6 +64,16 @@ targets:
         CFBundleIconName: $(APP_ICON_NAME)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        SUFeedURL: https://github.com/Goodtail/MakerDock/releases/latest/download/appcast.xml
+        SUPublicEDKey: "kpur7+YMSYwiJdRjIUCMCHfkqDoZsEcEEtlYK1a0dQc="
+        SUEnableAutomaticChecks: true
+        SUAutomaticallyUpdate: true
+        SUScheduledCheckInterval: 86400
+        SUSendProfileInfo: false
+        SURequireSignedFeed: true
+        SURequireFeedBundleIdentifier: true
+        SUVerifyUpdateBeforeExtraction: true
+        SUAllowsPackageUpdates: false
         LSMinimumSystemVersion: "13.0"
         LSApplicationCategoryType: public.app-category.utilities
         NSLocalNetworkUsageDescription: "MakerDock connects to the printer you select to show print status, progress and remaining time."

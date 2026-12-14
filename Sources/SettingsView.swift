@@ -69,6 +69,10 @@ struct SettingsView: View {
             Text(L("appearance.description")).font(Design.caption).foregroundStyle(Design.secondary)
         }
         Divider()
+        if AppUpdates.shared.available {
+            section(L("update.title")) { UpdatePreferences(updates: .shared) }
+            Divider()
+        }
         section(L("settings.language")) {
             Picker(L("settings.language"), selection: $language) {
                 Text(L("language.system")).tag("")
