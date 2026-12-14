@@ -1,6 +1,15 @@
 {
   "pins" : [
     {
+      "identity" : "euclid",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/nicklockwood/Euclid.git",
+      "state" : {
+        "revision" : "090adcd1e4f301e76afde6a849248ce27cb4d461",
+        "version" : "0.10.12"
+      }
+    },
+    {
       "identity" : "sparkle",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/sparkle-project/Sparkle",

@@ -283,6 +283,18 @@ final class MakerWorldBrowser: NSObject, ObservableObject, WKNavigationDelegate,
             } else { context = nil }
         }
     }
+    // Use the visible page only to route a pending workshop attachment.
+    // Never turn this fallback into an archived profile claim.
+    static func workshopPage(source: URL?, visible: URL?) -> URL? {
+        guard let source, let visible,
+              let key = MakerWorldBrowserPolicy.modelKey(source.absoluteString),
+              key == MakerWorldBrowserPolicy.modelKey(visible.absoluteString),
+              MakerWorldBrowserPolicy.profileKey(source.absoluteString) == nil,
+              let profile = try? MakerWorldLinkPolicy.canonicalPage(visible.absoluteString, includeProfile: true)
+        else { return source }
+        return profile
+    }
+
     private func receive(_ url: URL, force: Bool = false, native: Bool = false) {
         guard AppIdentity.makerWorldCaptureEnabled || native, let model else { return }
         do { _ = try MakerWorldLinkPolicy.parse(url) }
@@ -296,12 +308,15 @@ final class MakerWorldBrowser: NSObject, ObservableObject, WKNavigationDelegate,
         transferCount += 1; transferError = nil
         transferMessage = force ? L("최신 파일을 확인하고 있습니다…") : L("선택한 프로필을 보관하고 있습니다…")
         let reuse = preferStored
+        let source = (try? MakerWorldLinkPolicy.parse(url))?.provenance
+        let workshopPage = Self.workshopPage(source: (source?.profileURL ?? source?.pageURL).flatMap(URL.init(string:)), visible: webView.url)
         Task { @MainActor [weak self] in
             guard let self else { return }
             defer { self.activeLinks.remove(key); self.transferCount -= 1 }
             do {
                 let result = try await native ? model.receiveNativeBrowserDownload(url, preferStored: reuse, forceDownload: force) : model.receiveBrowserDownload(url, preferStored: reuse, forceDownload: force)
                 self.lastItemID = result.itemID
+                model.finishWorkshopDownload(result.itemID, page: workshopPage)
                 self.transferMessage = result.usedLibrary
                     ? (result.openedStudio ? L("보관된 파일을 다운로드 없이 Studio에서 열었습니다.") : L("이미 보관한 프로필입니다. 저장된 파일을 사용합니다."))
                     : (result.openedStudio ? L("browser.savedOpened") : L("browser.saved"))
@@ -454,12 +469,12 @@ final class MakerWorldBrowser: NSObject, ObservableObject, WKNavigationDelegate,
     func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
         download.delegate = self
         if trusted(navigationAction.sourceFrame) {
-            downloadPages[ObjectIdentifier(download)] = origin(document: navigationAction.sourceFrame.request.url, fallback: webView.url)
+            downloadPages[ObjectIdentifier(download)] = Self.workshopPage(source: origin(document: navigationAction.sourceFrame.request.url, fallback: webView.url), visible: webView.url)
         }
     }
     func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
         download.delegate = self
-        downloadPages[ObjectIdentifier(download)] = navigationPages.removeValue(forKey: ObjectIdentifier(webView))
+        downloadPages[ObjectIdentifier(download)] = Self.workshopPage(source: navigationPages.removeValue(forKey: ObjectIdentifier(webView)), visible: webView.url)
     }
     func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
         let name = URL(fileURLWithPath: suggestedFilename).lastPathComponent
@@ -526,6 +541,7 @@ final class MakerWorldBrowser: NSObject, ObservableObject, WKNavigationDelegate,
                         return output
                     }.value
                     lastItemID = try await model.importSavedBrowserFile(converted, page: page, freshCopy: fresh)
+                    if let lastItemID { model.finishWorkshopDownload(lastItemID, page: page) }
                     if converted != file, let item = model.items.first(where: { $0.id == lastItemID }) {
                         let folder = try model.workingCopy(for: item).deletingLastPathComponent()
                         let original = folder.appendingPathComponent(file.deletingPathExtension().lastPathComponent + ".stl")

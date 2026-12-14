@@ -659,7 +659,7 @@
 
 "workshop.upload" = "ファイルとアップロード画面を開く。公開前にライセンスを確認してください。";
 
-"workshop.privacy" = "送信すると質問、最近の会話、プロジェクト名、プリンター、素材、寸法、写真がCodexに渡ります。MakerWorldをオンにするとウェブ検索します。";
+"workshop.privacy" = "会話、ファイル名、モデル画像、寸法、断面、選択位置、プリンター、素材、添付写真を Codex に送ります。";
 
 "workshop.example" = "例「80 × 50 × 25 mm、壁厚2 mmのトレイを作って」";
 
@@ -763,3 +763,40 @@
 "update.auto" = "毎日アップデートを確認";
 "update.download" = "自動でダウンロードして終了時にインストール";
 "update.note" = "GitHub から更新を取得します。インストールに許可が必要な場合はお知らせします。";
+"edit.attach" = "3MF、STL、OBJ または写真を添付";
+"edit.chooseProfile" = "MakerWorld でプロファイルを選択";
+"edit.detach" = "モデルを外す";
+"edit.empty" = "モデルを添付するか、下から形状を選んでください。";
+"edit.find" = "モデル名またはファイル名で検索";
+"edit.fusionError" = "Fusion でメッシュを確認できません。基本設定で MCP サーバーを有効にするか、ローカルプレビューをお使いください。";
+"edit.invalid" = "元の穴に収まる直径と高さを mm で入力してください。";
+"edit.linkHint" = "ファイルを特定できません。MakerWorld で該当するプロファイルをダウンロードすると、この会話に添付されます。";
+"edit.parts" = "部品";
+"edit.pocket" = "内部の穴";
+"edit.preserve" = "穴の上面と設定を維持して新しい 3MF に保存します。印刷前にスライスを確認してください。";
+"edit.recent" = "最近のモデル";
+"edit.search" = "ウェブ検索";
+"edit.single" = "モデルリンクは一度に 1 件添付してください。";
+"edit.section" = "断面を表示";
+"edit.original" = "元の寸法";
+"edit.preview" = "入力値";
+"edit.sectionInfo" = "中心断面の内接円の直径と内部の高さです。積層ピッチや印刷誤差で変わります。";
+"cad.apply" = "Fusion で編集をプレビュー";
+"cad.pick" = "編集する面をクリックして指示を入力";
+"cad.undo" = "編集を戻す";
+"cad.export" = "元のファイルは保持されます。新しい 3MF は形状のみです。Studio で設定と一時停止を確認してください。";
+"cad.working" = "Fusion で編集結果を確認中…";
+"cad.plan" = "Fusion の編集案";
+"cad.invalid" = "対象や形状を確認できません。面と寸法を確認してください。";
+"cad.cut" = "切り取り";
+"cad.join" = "結合";
+"cad.intersect" = "交差";
+"cad.transform" = "変形";
+"cad.taper" = "テーパー";
+"cad.twist" = "ねじり";
+"cad.bend" = "曲げ";
+"cad.cylinder" = "円柱";
+"cad.box" = "直方体";
+"cad.sphere" = "球";
+"cad.copy" = "部品のコピー";
+"cad.profile" = "輪郭の押し出し";

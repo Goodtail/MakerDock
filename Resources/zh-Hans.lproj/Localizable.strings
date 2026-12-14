@@ -659,7 +659,7 @@
 
 "workshop.upload" = "打开文件及上传页面，发布前请检查许可。";
 
-"workshop.privacy" = "发送时将向 Codex 提供问题、最近对话、项目名、打印机、材料、尺寸和所选照片。开启 MakerWorld 可联网搜索。";
+"workshop.privacy" = "发送时会与 Codex 共享对话、文件名、模型视图、尺寸、截面、所选位置、打印机、材料和照片。";
 
 "workshop.example" = "例如“制作一个 80 × 50 × 25 毫米、壁厚 2 毫米的托盘”。";
 
@@ -763,3 +763,40 @@
 "update.auto" = "每天检查更新";
 "update.download" = "自动下载并在退出时安装";
 "update.note" = "更新来自 GitHub。需要安装权限时会提示你。";
+"edit.attach" = "附加 3MF、STL、OBJ 或照片";
+"edit.chooseProfile" = "在 MakerWorld 选择配置";
+"edit.detach" = "移除模型附件";
+"edit.empty" = "请附加模型或选择下方的形状。";
+"edit.find" = "搜索模型或文件名";
+"edit.fusionError" = "无法在 Fusion 验证网格。请在 Fusion 首选项中启用 MCP 服务器，或使用本地预览。";
+"edit.invalid" = "请输入不超过原凹槽的直径和高度（毫米）。";
+"edit.linkHint" = "无法确定唯一文件。请在 MakerWorld 下载相应配置以附加到对话。";
+"edit.parts" = "个部件";
+"edit.pocket" = "内部凹槽";
+"edit.preserve" = "新 3MF 保留凹槽顶面和项目设置。打印前请检查切片。";
+"edit.recent" = "最近的模型";
+"edit.search" = "网页搜索";
+"edit.single" = "每次请附加一个模型链接。";
+"edit.section" = "查看截面";
+"edit.original" = "原始尺寸";
+"edit.preview" = "输入值";
+"edit.sectionInfo" = "中心截面显示内切圆直径和内部高度。层高和打印公差会影响配合。";
+"cad.apply" = "通过 Fusion 预览修改";
+"cad.pick" = "点击表面后描述修改要求";
+"cad.undo" = "撤销修改";
+"cad.export" = "保留原件。新 3MF 仅包含几何形状，请在 Studio 确认设置与暂停层。";
+"cad.working" = "正在 Fusion 中编辑并检查结果…";
+"cad.plan" = "Fusion 修改方案";
+"cad.invalid" = "无法验证目标或几何形状。请检查所选面和尺寸。";
+"cad.cut" = "切割";
+"cad.join" = "合并";
+"cad.intersect" = "相交";
+"cad.transform" = "变换";
+"cad.taper" = "锥化";
+"cad.twist" = "扭转";
+"cad.bend" = "弯曲";
+"cad.cylinder" = "圆柱";
+"cad.box" = "长方体";
+"cad.sphere" = "球体";
+"cad.copy" = "部件副本";
+"cad.profile" = "轮廓拉伸";

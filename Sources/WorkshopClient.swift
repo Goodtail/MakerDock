@@ -1,4 +1,5 @@
 import Foundation
+import PlateShelfCore
 
 struct WorkshopTurn: Codable, Identifiable {
     var id = UUID()
@@ -6,6 +7,8 @@ struct WorkshopTurn: Codable, Identifiable {
     var reply: WorkshopReply
     var image: String?
     var selection: String?
+    var sourceID: String?
+    var meshKey: String?
 }
 
 @MainActor final class WorkshopClient: ObservableObject {
@@ -145,12 +148,34 @@ struct WorkshopTurn: Codable, Identifiable {
         catch { modelListFailed = true }
     }
 
+    static func fusionEndpoint() async -> URL {
+        let fm = FileManager.default
+        let paths = [fm.homeDirectoryForCurrentUser.path + "/.local/bin/codex", "/opt/homebrew/bin/codex", "/usr/local/bin/codex", "/Applications/Codex.app/Contents/Resources/codex"]
+        guard let path = paths.first(where: { fm.isExecutableFile(atPath: $0) }) else { return FusionWorkshop.endpoint(nil) }
+        return await Task.detached {
+            let task = Process()
+            task.executableURL = URL(fileURLWithPath: path)
+            task.arguments = ["mcp","get","fusion","--json"]
+            task.currentDirectoryURL = fm.homeDirectoryForCurrentUser
+            let pipe = Pipe()
+            task.standardOutput = pipe
+            task.standardError = FileHandle.nullDevice
+            guard (try? task.run()) != nil else { return FusionWorkshop.endpoint(nil) }
+            for _ in 0..<35 where task.isRunning { try? await Task.sleep(nanoseconds: 100_000_000) }
+            guard !task.isRunning else { task.terminate(); return FusionWorkshop.endpoint(nil) }
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            let info = try? JSONSerialization.jsonObject(with: data) as? [String:Any]
+            let config = info?["transport"] as? [String:Any]
+            return FusionWorkshop.endpoint(config?["url"] as? String)
+        }.value
+    }
+
     func loadModels() async {
         if !Self.cached.isEmpty { models = Self.cached }
         else { await refreshModels() }
     }
 
-    func ask(_ message: String, context: WorkshopPrompt.Context, turns: [WorkshopTurn], image: URL?, search: Bool, choice: WorkshopChoice) async throws -> WorkshopReply {
+    func ask(_ message: String, context: WorkshopPrompt.Context, turns: [WorkshopTurn], image: URL?, search: Bool, choice: WorkshopChoice, meshes: [PrintMesh] = []) async throws -> WorkshopReply {
         guard !busy, signedIn else { throw ShelfError.message(L("workshop.login")) }
         busy = true
         defer { busy = false }
@@ -159,11 +184,47 @@ struct WorkshopTurn: Codable, Identifiable {
         args += ["-c", try WorkshopPrompt.configuration()]
         args += try choice.arguments(in: models)
         if let image { args += ["--image", image.path] }
+        let fm = FileManager.default
+        let folder = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at:folder) }
+        var project = context
+        if let geometry = project.geometry {
+            let views = WorkshopViews.images(meshes,selected:geometry.focus.map { $0-1 },surface:geometry.pick)
+            if !views.isEmpty {
+                try fm.createDirectory(at:folder,withIntermediateDirectories:false,attributes:[.posixPermissions:0o700])
+                for (index,bytes) in views.enumerated() {
+                    let file = folder.appendingPathComponent("view-\(index).png")
+                    try bytes.write(to:file,options:.atomic)
+                    args += ["--image",file.path]
+                }
+                project.modelViews = views.count
+            }
+        }
         args.append("-")
-        let prompt = try WorkshopPrompt.input(message, context: context, turns: turns, search: search)
-        let result = try await run(args, input: prompt)
-        var reply = try WorkshopReply.parse(result, context: context)
-        if !search { reply.candidates = [] }
-        return reply
+        var retry = false
+        while true {
+            try Task.checkCancellation()
+            var prompt = try WorkshopPrompt.input(message, context: project, turns: turns, search: search)
+            if retry { prompt += "\nReturn a corrected JSON reply using the exact Fusion contract. Do not replace an imported part." }
+            let result = try await run(args, input: prompt)
+            var reply: WorkshopReply
+            do { reply = try WorkshopReply.parse(result, context: project) }
+            catch {
+                guard project.geometry != nil, !retry else { throw error }
+                retry = true
+                continue
+            }
+            if let requests = reply.inspect {
+                let sections = try await Task.detached {
+                    try requests.map { try GeometryBrief.section($0,in:meshes) }
+                }.value
+                guard !cancelled else { throw CancellationError() }
+                project.geometry?.sections += sections
+                project.remainingInspections -= 1
+                continue
+            }
+            if !search { reply.candidates = [] }
+            return reply
+        }
     }
 }

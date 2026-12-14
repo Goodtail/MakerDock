@@ -1,0 +1,154 @@
+# Fixed Fusion MCP entry point. All coordinates in the interchange files are mm.
+import adsk.core, adsk.fusion, json, math, os
+
+def run(_context: str):
+    root=__WORKSPACE__
+    with open(os.path.join(root,'input.json'),'r',encoding='utf8') as f:
+        data=json.load(f)
+    app=adsk.core.Application.get()
+    doc=app.documents.add(adsk.core.DocumentTypes.FusionDesignDocumentType)
+    try:
+        design=adsk.fusion.Design.cast(doc.products.itemByProductType('DesignProductType'))
+        design.designType=adsk.fusion.DesignTypes.DirectDesignType
+        component=design.rootComponent
+        bodies=component.meshBodies
+        state={b['id']:(b['vertices'],b['indices']) for b in data['bodies']}
+        zero=[0,0,0]
+        one=[1,1,1]
+
+        def add(points,triangles):
+            if not points or len(points)>1500000 or not triangles or len(triangles)>4500000:
+                raise ValueError('mesh budget')
+            return bodies.addByTriangleMeshData([x*0.1 for p in points for x in p],triangles,[],[])
+
+        def read(body):
+            m=body.mesh
+            if m.quadCount or m.polygonCount or not m.triangleCount or m.triangleCount>1500000:
+                raise ValueError('expected triangles')
+            coords=m.nodeCoordinatesAsDouble
+            return ([[x*10 for x in coords[k:k+3]] for k in range(0,len(coords),3)],list(m.triangleNodeIndices))
+
+        def spin(p,i,j,a):
+            c,s=math.cos(a),math.sin(a)
+            p[i],p[j]=p[i]*c-p[j]*s,p[i]*s+p[j]*c
+
+        def rotate(p,angles):
+            for k,a in enumerate(angles):
+                if a: spin(p,(k+1)%3,(k+2)%3,math.radians(a))
+            return p
+
+        def bounds(v):
+            return [[fn(p[i] for p in v) for i in range(3)] for fn in (min,max)]
+
+        def tool(step):
+            kind=step['tool']
+            center=step['center']
+            angles=step.get('rotation',zero)
+            if kind=='copy':
+                v,f=state[step['copyPart']]
+                lo,hi=bounds(v)
+                sc=step.get('scale',one)
+                pts=[[(p[k]-(lo[k]+hi[k])/2)*sc[k] for k in range(3)] for p in v]
+            else:
+                x,y,z=[v/2 for v in step['size']]
+                n=80
+                ring=[(x*math.cos(i*math.tau/n),y*math.sin(i*math.tau/n)) for i in range(n)]
+                pts,f=[],[]
+                if kind=='sphere':
+                    pts=[[0,0,-z]]
+                    for j in range(1,40):
+                        a=math.pi*(j/40-0.5)
+                        pts.extend([[u*math.cos(a),v*math.cos(a),z*math.sin(a)] for u,v in ring])
+                    pts.append([0,0,z])
+                    for i in range(n):
+                        j=(i+1)%n
+                        f.extend([0,1+j,1+i,len(pts)-1,1+38*n+i,1+38*n+j])
+                        for k in range(38):
+                            a=1+k*n+i
+                            b=1+k*n+j
+                            f.extend([a,b,a+n,b,b+n,a+n])
+                else:
+                    if kind=='box': ring=[(-x,-y),(x,-y),(x,y),(-x,y)]
+                    if kind=='profile': ring=step['outline']
+                    n=len(ring)
+                    top=step.get('topScale',1)
+                    pts=[[a,b,-z] for a,b in ring]+[[a*top,b*top,z] for a,b in ring]
+                    def cross(a,b,c):
+                        return (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
+                    ids=list(range(n))
+                    if sum(cross([0,0],ring[i],ring[(i+1)%n]) for i in ids)<0: ids.reverse()
+                    for i,j in zip(ids,ids[1:]+ids[:1]):
+                        f.extend([i,j,i+n,j,j+n,i+n])
+                    # Triangulate a simple, possibly concave, extrusion profile.
+                    while len(ids)>2:
+                        for i,b in enumerate(ids):
+                            a,c=ids[i-1],ids[(i+1)%len(ids)]
+                            if cross(ring[a],ring[b],ring[c])<=1e-10: continue
+                            if any(all(cross(ring[l],ring[r],ring[d])>=-1e-10 for l,r in ((a,b),(b,c),(c,a)))
+                                   for d in ids if d not in (a,b,c)): continue
+                            f.extend([a,c,b,a+n,b+n,c+n])
+                            ids.pop(i)
+                            break
+                        else: raise ValueError('invalid outline')
+            return [[a+b for a,b in zip(rotate(p,angles),center)] for p in pts],f
+
+        def deform(step,v):
+            lo,hi=bounds(v)
+            lower,upper=step.get('lower',lo),step.get('upper',hi)
+            pivot=step.get('center',[(a+b)/2 for a,b in zip(lower,upper)])
+            axis=step.get('axis',2)
+            u,w=(axis+1)%3,(axis+2)%3
+            length=upper[axis]-lower[axis]
+            fall=step.get('falloff',0)
+            delta,scale,angles=step.get('offset',zero),step.get('scale',one),step.get('rotation',zero)
+            action=step['action']
+            out=[]
+            for p in v:
+                gap=max(max(lower[k]-p[k],p[k]-upper[k]) for k in range(3))
+                if gap>0.00001 and gap>=fall:
+                    out.append(p)
+                    continue
+                weight=1 if gap<=0.00001 else 1-gap/fall
+                q=[p[k]-pivot[k] for k in range(3)]
+                t=min(1,max(0,(p[axis]-lower[axis])/max(length,1e-8)))
+                if action=='transform':
+                    q=rotate([q[k]*scale[k] for k in range(3)],angles)
+                elif action=='twist': spin(q,u,w,t*math.radians(step['degrees']))
+                elif action=='taper':
+                    factor=1+t*(step['topScale']-1)
+                    q[u]*=factor
+                    q[w]*=factor
+                elif action=='bend':
+                    theta=math.radians(step['degrees'])
+                    radius=length/theta
+                    q[axis]=lower[axis]-pivot[axis]+(radius-q[u])*math.sin(theta*t)
+                    q[u]=radius-(radius-q[u])*math.cos(theta*t)
+                out.append([p[k]+weight*(q[k]+pivot[k]+delta[k]-p[k]) for k in range(3)])
+            if out==v: raise ValueError('empty selection')
+            return out
+
+        # Create one tool or deformed body, or round-trip the final meshes.
+        # Boolean operations run in MakerDock, outside the Fusion document.
+        result=[]
+        def emit(key, geometry):
+            body=add(*geometry)
+            points,faces=read(body)
+            result.append(dict(id=key,vertices=points,indices=faces))
+            body.deleteMe()
+
+        if data['steps']:
+            step,=data['steps']
+            key=step['part']
+            v,f=state[key]
+            if step['action'] in ('join','cut','intersect'):
+                emit(key,tool(step))
+            else:
+                emit(key,(deform(step,v),f))
+        else:
+            for key,geometry in state.items():
+                emit(key,geometry)
+        with open(os.path.join(root,'result.json'),'x',encoding='utf8') as f:
+            json.dump(result,f,allow_nan=False,separators=(',',':'))
+        print('ok')
+    finally:
+        doc.close(False)

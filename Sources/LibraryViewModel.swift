@@ -115,6 +115,37 @@ final class LibraryViewModel: ObservableObject {
     @Published var errorMessage: String?
     @Published var statusMessage = ""
     @Published var workshop: WorkshopProject?
+    var workshopDownload: (page: String, chat: UUID, created: Date)?
+    func finishWorkshopDownload(_ id: String, page: URL?) {
+        guard let request = workshopDownload, let page,
+              Date().timeIntervalSince(request.created) < 600, let live = workshop, live.id == request.chat,
+              let key = MakerWorldBrowserPolicy.modelKey(page.absoluteString),
+              key == MakerWorldBrowserPolicy.modelKey(request.page),
+              let item = items.first(where: { $0.id == id }), !item.isTrashed, !item.hasGCode else { return }
+        if let profile = MakerWorldBrowserPolicy.profileKey(request.page) {
+            let evidence = [MakerWorldBrowserPolicy.profileKey(page.absoluteString),
+                            MakerWorldBrowserPolicy.profileKey(item.makerWorldSource?.profileURL)].compactMap { $0 }
+            guard !evidence.isEmpty, evidence.allSatisfy({ $0 == profile }) else { return }
+        }
+        guard let folder = live.directory, var record = try? WorkshopSession.load(at: folder) else { return }
+        record.sourceID = id
+        record.editing = false
+        record.settings = nil
+        record.pocket = nil
+        record.fusionDrafts = nil
+        record.surface = nil
+        record.selected = nil
+        record.target = nil
+        record.modeling = true
+        record.composer = WorkshopFiles.withoutLinks(record.composer).trimmingCharacters(in: .whitespacesAndNewlines)
+        do {
+            try record.write(to: folder)
+            workshop = WorkshopProject(source: item, directory: folder)
+            workshopDownload = nil
+            filter = .workshop
+            refreshChats()
+        } catch { errorMessage = error.localizedDescription }
+    }
     @Published var chats: [WorkshopEntry] = []
     var chatRefresh: Task<Void, Never>?
     @Published var groupVersions = true

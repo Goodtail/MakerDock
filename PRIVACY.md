@@ -49,3 +49,13 @@ The optional unpacked Chrome extension forwards a requested Studio link with its
 The local editor works without an account. Opening the workshop checks the installed Codex CLI sign-in status and requests the available model list from its local app server. The model and reasoning effort you choose are stored with the conversation. Sign-in is handled by that CLI. MakerDock does not read the OAuth token. Sending a question shares the question, up to five recent exchanges, project name, printer and process presets, materials, the current design and recent proposed dimensions, clearances, process values, selected part description, and any image attached to that request with Codex. When enabled, web search may share search terms with search providers. Account terms and usage limits apply.
 
 MakerDock saves drafts, conversation history, copies of attached images, and modeling settings locally in the project’s Workshop folder. This includes unsent drafts. A folder synced by another service may also sync these files. A local bookmark remembers the last chat. Projects can also contain geometry exports and editable files. Delete those separately when removing a project. Only send content you want to share. MakerDock does not publish models automatically. The MakerWorld button prepares a file and opens the website so you can review licensing, attribution, and submission.
+
+### Workshop attachments
+
+The workshop imports local model copies into the library. Recognized direct asset links are omitted from saved drafts. Sending a request can include the model filename, a summary of up to 24 parts and measured recess dimensions. MakerDock does not attach the entire mesh to the Codex prompt. Opening the workshop checks local Fusion MCP availability. Choosing Fusion can send the selected mesh and numeric edits to the local Fusion server for a new document. Fusion's own storage and sync preferences apply.
+
+### Fusion editing
+
+When you send a message with a model attached, the assistant receives a summary of up to 64 parts plus the selected part, sampled section lines, the selected point and surface normal, and up to two locally rendered views of the selection or assembly. It may request more section measurements for the same question. These views contain model geometry only. The complete mesh stays out of the chat input.
+
+Applying a Fusion plan exchanges numeric geometry and validated steps through temporary files with the local Fusion MCP server. MakerDock calculates cuts, joins and intersections locally and closes temporary Fusion designs after use. Checkpoints remain in the local project's Workshop/Drafts folder, including drafts you undo. Removing the model from the conversation does not erase these files.

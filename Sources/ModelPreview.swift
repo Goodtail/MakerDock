@@ -126,6 +126,7 @@ struct MeshScene: NSViewRepresentable {
     @Binding var selected: Int?
     var hinge: SIMD3<Float>?
     var angle: Float = 0
+    var surface: Binding<SurfacePoint?>?
     func makeNSView(context: Context) -> SCNView {
         let view = FittedSceneView()
         view.allowsCameraControl = true
@@ -135,6 +136,7 @@ struct MeshScene: NSViewRepresentable {
         view.addGestureRecognizer(NSClickGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.selectPart(_:))))
         let (scene, camera, center) = MeshDisplay.scene(parts, selected: selected)
         view.scene = scene
+        context.coordinator.updateMarker(scene, surface)
         view.pointOfView = camera
         view.defaultCameraController.target = center
         return view
@@ -142,6 +144,7 @@ struct MeshScene: NSViewRepresentable {
     func updateNSView(_ view: SCNView, context: Context) {
         guard let scene = view.scene else { return }
         MeshDisplay.color(scene, selected: selected)
+        context.coordinator.updateMarker(scene, surface)
         if let hinge, let lid = scene.rootNode.childNode(withName: "1", recursively: false) {
             let pivot = SIMD3<Float>(hinge.x, hinge.z, -hinge.y)
             let rotation = simd_quatf(angle: -angle * .pi / 180, axis: [1,0,0])
@@ -152,10 +155,39 @@ struct MeshScene: NSViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator($selected) }
     final class Coordinator: NSObject {
         let selection: Binding<Int?>
+        private var pick: Binding<SurfacePoint?>?
+        private var marker: SCNNode?
+        func updateMarker(_ scene: SCNScene, _ binding: Binding<SurfacePoint?>?) {
+            pick = binding
+            guard let location = binding?.wrappedValue, location.part == selection.wrappedValue.map({$0+1}) else {
+                marker?.removeFromParentNode()
+                marker = nil
+                return
+            }
+            if marker == nil {
+                let radius = max(0.01, CGFloat(scene.rootNode.boundingSphere.radius)*0.015)
+                let dot = SCNSphere(radius:radius)
+                dot.firstMaterial?.lightingModel = .constant
+                dot.firstMaterial?.diffuse.contents = NSColor.systemYellow
+                let node = SCNNode(geometry:dot)
+                node.name = "surface-marker"
+                scene.rootNode.addChildNode(node)
+                marker = node
+            }
+            marker?.simdPosition = [location.point.x,location.point.z,-location.point.y]
+        }
         init(_ selection: Binding<Int?>) { self.selection = selection }
         @objc func selectPart(_ gesture: NSClickGestureRecognizer) {
             guard let view = gesture.view as? SCNView else { return }
-            selection.wrappedValue = view.hitTest(gesture.location(in: view), options: nil).first?.node.name.flatMap(Int.init)
+            guard let hit = view.hitTest(gesture.location(in: view), options: nil).first(where: { $0.node.name.flatMap(Int.init) != nil }),
+                  let index = hit.node.name.flatMap(Int.init) else {
+                pick?.wrappedValue = nil
+                selection.wrappedValue = nil
+                return
+            }
+            func modelPoint(_ v: SCNVector3) -> SIMD3<Float> { [Float(v.x),-Float(v.z),Float(v.y)] }
+            selection.wrappedValue = index
+            pick?.wrappedValue = SurfacePoint(part:index+1,point:modelPoint(hit.localCoordinates),normal:modelPoint(hit.localNormal))
         }
     }
 }

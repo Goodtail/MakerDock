@@ -86,6 +86,9 @@ struct WorkshopReply: Codable {
         let clearance: Float?
     }
     var message: String
+    var fusion: FusionPlan?
+    var inspect: [MeshSectionRequest]?
+    var pocket: PocketProposal?
     var lidEdit: LidEdit?
     var shape: ShapeDraft?
     var settings: ProcessValues?
@@ -94,6 +97,29 @@ struct WorkshopReply: Codable {
         guard let a = text.firstIndex(of: "{"), let b = text.lastIndex(of: "}"), a < b, text.utf8.count < 64_000 else { throw ShelfError.message(L("workshop.retry")) }
         var reply = try JSONDecoder().decode(Self.self, from: Data(text[a...b].utf8))
         reply.candidates = Array((reply.candidates ?? []).filter { $0.page != nil }.prefix(5))
+        if reply.inspect != nil || reply.fusion != nil {
+            guard let context, context.imported, let geometry = context.geometry,
+                  reply.shape == nil, reply.settings == nil, reply.lidEdit == nil, reply.pocket == nil else {
+                throw ShelfError.message(L("cad.invalid"))
+            }
+            if let plan = reply.fusion {
+                guard reply.inspect == nil, plan.valid(geometry.ids) else { throw ShelfError.message(L("cad.invalid")) }
+            }
+            if let requests = reply.inspect {
+                guard context.remainingInspections > 0, (1...6).contains(requests.count),
+                      requests.allSatisfy({ req in
+                    guard (0...2).contains(req.axis), let body = geometry.bodies.first(where: { $0.id == req.part }) else { return false }
+                    return req.at >= body.low[req.axis] && req.at <= body.high[req.axis]
+                }) else { throw ShelfError.message(L("cad.invalid")) }
+            }
+        }
+        if context?.geometry != nil, reply.shape != nil { throw ShelfError.message(L("cad.invalid")) }
+        if let pocket = reply.pocket {
+            guard context?.imported == true, pocket.valid(for: context?.pocketMM),
+                  reply.shape == nil, reply.lidEdit == nil, reply.settings == nil else {
+                throw ShelfError.message(L("edit.invalid"))
+            }
+        }
         if let edit = reply.lidEdit {
             guard reply.shape == nil, reply.settings == nil,
                   var current = context?.activeDraft, current.kind == .tray else { throw ShelfError.message(L("workshop.invalid")) }
