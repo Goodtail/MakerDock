@@ -9,6 +9,22 @@ struct WorkshopProject: Identifiable {
     var separate = false
 }
 
+extension Binding where Value == ProcessValues? {
+    // SwiftUI can still read and commit text fields as their view is removed.
+    // Keep those reads valid without letting a late commit edit the next model.
+    func forCurrentPreview(_ revision: Binding<UUID>) -> Binding<ProcessValues>? {
+        guard let snapshot = wrappedValue else { return nil }
+        let owner = revision.wrappedValue
+        return Binding<ProcessValues>(
+            get: { revision.wrappedValue == owner ? (self.wrappedValue ?? snapshot) : snapshot },
+            set: { newValue in
+                guard revision.wrappedValue == owner, self.wrappedValue != nil else { return }
+                self.wrappedValue = newValue
+            }
+        )
+    }
+}
+
 struct Workshop: View {
     @ObservedObject var model: LibraryViewModel
     let project: WorkshopProject
@@ -244,7 +260,7 @@ struct Workshop: View {
                     }
                 }
             }
-            if !editing, fusionDrafts.isEmpty, appliedPocket == nil, let values = Binding($settings) {
+            if !editing, fusionDrafts.isEmpty, appliedPocket == nil, let values = $settings.forCurrentPreview($revision) {
                 HStack {
                     Text(L("workshop.layer"))
                     TextField("mm", value: values.layer, format: .number).frame(width: 55)
@@ -253,7 +269,7 @@ struct Workshop: View {
                     Text(L("workshop.infill"))
                     TextField("%", value: values.infill, format: .number).frame(width: 44)
                     Text("%")
-                }.textFieldStyle(.roundedBorder).disabled(locked)
+                }.id(revision).textFieldStyle(.roundedBorder).disabled(locked)
             }
             Text(L(!fusionDrafts.isEmpty ? "cad.export" : appliedPocket != nil ? "edit.preserve" : (!editing && settings != nil ? "workshop.processHint" : "workshop.exportHint"))).font(.caption).foregroundStyle(.secondary)
             HStack {

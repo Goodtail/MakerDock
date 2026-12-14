@@ -1,8 +1,40 @@
 import XCTest
+import SwiftUI
 import PlateShelfCore
 @testable import PlateShelf
 
 final class WorkshopTests: XCTestCase {
+    @MainActor
+    func testRetiredProcessFieldsSurviveDetachAndCannotEditReplacement() throws {
+        let initial = try JSONDecoder().decode(ProcessValues.self, from: Data(#"{"layer":0.2,"walls":3,"infill":15}"#.utf8))
+        var current: ProcessValues? = initial
+        var revision = UUID()
+        let settings = Binding(get: { current }, set: { current = $0 })
+        let identity = Binding(get: { revision }, set: { revision = $0 })
+        let fields = try XCTUnwrap(settings.forCurrentPreview(identity))
+        let layer = fields.layer
+        let walls = fields.walls
+        let infill = fields.infill
+        walls.wrappedValue = 4
+        XCTAssertEqual(current?.walls, 4)
+
+        current = nil
+        XCTAssertNil(settings.forCurrentPreview(identity))
+        XCTAssertEqual(layer.wrappedValue, initial.layer)
+        infill.wrappedValue = 90
+        XCTAssertNil(current)
+
+        revision = UUID()
+        current = initial
+        let replacement = try XCTUnwrap(settings.forCurrentPreview(identity))
+        replacement.layer.wrappedValue = 0.16
+        XCTAssertEqual(layer.wrappedValue, initial.layer)
+        layer.wrappedValue = 0.3
+        walls.wrappedValue = 7
+        XCTAssertEqual(current?.layer, 0.16)
+        XCTAssertEqual(current?.walls, initial.walls)
+    }
+
     func testGeneratedShapesAreClosedAndRoundTrip() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
