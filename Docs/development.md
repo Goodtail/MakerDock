@@ -4,7 +4,7 @@ MakerDock is a native SwiftUI/AppKit macOS application with a reusable Swift pac
 
 ## Build locally
 
-Install Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen), select Xcode's command-line tools, then run from the repository root:
+Install Xcode 26 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen), select Xcode's command-line tools, then run from the repository root:
 
 ```sh
 xcodegen generate
