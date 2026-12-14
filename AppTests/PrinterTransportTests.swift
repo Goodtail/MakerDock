@@ -27,12 +27,36 @@ final class PrinterTransportTests: XCTestCase {
         try config.write(to: root.appendingPathComponent("cert.cnf"), atomically: true, encoding: .utf8)
         try command("/usr/bin/openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "server.key", "-out", "server.pem", "-days", "1", "-config", "cert.cnf"], in: root)
         let fixture = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "mock-printer", withExtension: "py"))
-        let process = Process(); process.executableURL = URL(fileURLWithPath: "/usr/bin/python3"); process.arguments = [fixture.path, root.path]
-        process.standardOutput = FileHandle.nullDevice; process.standardError = FileHandle.nullDevice
+        let process = Process()
+        let brew = "/opt/homebrew/bin/python3"
+        let python = FileManager.default.isExecutableFile(atPath: brew) ? brew : "/usr/bin/python3"
+        process.executableURL = URL(fileURLWithPath: python)
+        process.arguments = ["-I", fixture.path, root.path]
+        process.currentDirectoryURL = root
+        process.environment = ["PATH": "/usr/bin:/bin", "HOME": root.path]
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.standardError
+        var ready = false
+        defer {
+            if !ready {
+                if process.isRunning { process.terminate() }
+                try? FileManager.default.removeItem(at: root)
+            }
+        }
         try process.run()
-        for _ in 0..<100 where !FileManager.default.fileExists(atPath: root.appendingPathComponent("port").path) { try await Task.sleep(nanoseconds: 50_000_000) }
-        let port = try XCTUnwrap(UInt16(String(contentsOf: root.appendingPathComponent("port"))))
+        let portFile = root.appendingPathComponent("port")
+        var boundPort: UInt16?
+        for _ in 0..<200 {
+            if let raw = try? String(contentsOf: portFile, encoding: .utf8), let value = UInt16(raw) {
+                boundPort = value
+                break
+            }
+            if !process.isRunning { break }
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        let port = try XCTUnwrap(boundPort, "Local printer fixture failed to bind using \(python)")
         let authorities = PrinterTrust.certificates(pem: try String(contentsOf: root.appendingPathComponent("server.pem")))
+        ready = true
         return (root, process, port, authorities)
     }
     func testNativeTLSSubscriptionReceivesStatusAndAcknowledgesWithoutPrinterCommands() async throws {
