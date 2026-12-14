@@ -49,6 +49,8 @@ Your library stays on your Mac, with no MakerDock account or analytics. The app 
 3. Import a `.3mf` file, drag files into the window, or choose a folder to watch.
 4. Browse the model, open it in your separately installed **official Bambu Studio**, and record completion when the print is finished.
 
+Starting with 0.1.3, MakerDock checks daily and downloads signed updates for installation when you quit. Change this under **Settings → General** or use **MakerDock → Check for Updates…**.
+
 Bambu Studio is optional for library browsing and manual records. It is required to slice or use Studio-based time calculations.
 
 ## What an estimate means

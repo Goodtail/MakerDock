@@ -42,8 +42,12 @@ makerdock_signature="$(codesign --display --verbose=4 "$makerdock_app" 2>&1)"
 /usr/bin/grep -Fx "Authority=$makerdock_signing_name" <<< "$makerdock_signature"
 /usr/bin/grep -E '^CodeDirectory .*flags=.*runtime' <<< "$makerdock_signature"
 /usr/bin/grep -E '^Timestamp=' <<< "$makerdock_signature"
-lipo "$makerdock_app/Contents/MacOS/MakerDock" -verify_arch arm64 x86_64
-lipo -archs "$makerdock_app/Contents/MacOS/MakerDock"
+for binary in "$makerdock_app/Contents/MacOS/MakerDock" "$makerdock_app/Contents/Frameworks/Sparkle.framework/Sparkle"; do
+    archs="$(lipo -archs "$binary")"
+    [[ " $archs " == *" arm64 "* && " $archs " == *" x86_64 "* ]]
+    echo "$archs"
+done
+cmp "$makerdock_repo/licenses/Sparkle.txt" "$makerdock_app/Contents/Resources/licenses/Sparkle.txt"
 cmp "$makerdock_repo/licenses/ZIPFoundation.txt" "$makerdock_app/Contents/Resources/licenses/ZIPFoundation.txt"
 cmp "$makerdock_repo/THIRD_PARTY_NOTICES.md" "$makerdock_app/Contents/Resources/THIRD_PARTY_NOTICES.md"
 echo "Local production export complete. Notarization and public distribution have not run."
